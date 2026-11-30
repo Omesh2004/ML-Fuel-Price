@@ -1,0 +1,28 @@
+# Real-data pipeline configuration. Source targets are not imputed.
+raw_data_path: data/raw/petrol_btp_monthly_master_uploaded.csv
+data_path: data/processed/monthly_master.csv
+updates_paths:
+  - data/updates/ppac_motor_spirit_full_history.csv
+  - data/updates/ppac_delhi_petrol_monthly_pre2017.csv
+  - data/updates/ppac_delhi_petrol_monthly_2017_06_2026_10.csv
+output_dir: artifacts
+horizons: [1, 3, 6, 12]
+initial_train_months: 84
+release_lags_months:
+  demand_tmt: 1
+  iip_index: 2
+  gdp_real: 2
+  petrol_fob_usd_bbl: 1
+  petrol_fleet_vehicles: 1
+target_release_lag_months: 1
+# Daily pump prices are aggregated to complete calendar months; the forecast origin is month-end.
+retail_price_target_release_lag_months: 0
+test_months: 24
+
+# Provisional only. Hybrid demand remains disabled until a verified active petrol
+# fleet series and an approved OMC/BIS fuel-density value are supplied.
+density_kg_per_litre: 0.745
+
+demand_oof_model: ridge
+stage2_min_train_rows: 48
+

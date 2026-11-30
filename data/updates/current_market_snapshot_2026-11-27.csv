@@ -1,0 +1,3 @@
+series,observation_period,value,unit,as_of_date,data_basis,source_status,source_url,supporting_dataset_url
+indian_basket_crude_usd_bbl,2026-11,93.41177471875,USD/barrel,2026-11-25,"November month-to-date average in PPAC workbook posted 2026-11-25; current-month average is partial, not final",PROVISIONAL_PARTIAL_MONTH,https://ppac.gov.in/prices/international-prices-of-crude-oil,
+delhi_petrol_rsp_inr_litre,2026-11-27,102.12,INR/litre,2026-11-27,Daily Delhi IOC retail selling price,OBSERVED_DAILY_SNAPSHOT,https://ppac.gov.in/all-imp-news,https://dataful.in/datasets/329/

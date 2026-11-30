@@ -1,0 +1,9 @@
+month,column,value,method,action,source_status
+2020-08-01,rainfall_mm_user_supplied_unverified,328.2,modified_z_gt_5,FLAG_ONLY_RETAIN_OBSERVATION,UNVERIFIED
+2022-07-01,rainfall_mm_user_supplied_unverified,327.2,modified_z_gt_5,FLAG_ONLY_RETAIN_OBSERVATION,UNVERIFIED
+2025-10-01,vehicle_count_user_supplied_unverified,4170255.0,modified_z_gt_5,FLAG_ONLY_RETAIN_OBSERVATION,UNVERIFIED
+2020-04-01,vehicle_growth_pct_user_supplied_unverified,-83.0,modified_z_gt_5,FLAG_ONLY_RETAIN_OBSERVATION,UNVERIFIED
+2020-06-01,vehicle_growth_pct_user_supplied_unverified,374.22,modified_z_gt_5,FLAG_ONLY_RETAIN_OBSERVATION,UNVERIFIED
+2021-06-01,vehicle_growth_pct_user_supplied_unverified,136.69,modified_z_gt_5,FLAG_ONLY_RETAIN_OBSERVATION,UNVERIFIED
+2024-10-01,vehicle_growth_pct_user_supplied_unverified,63.44,modified_z_gt_5,FLAG_ONLY_RETAIN_OBSERVATION,UNVERIFIED
+2025-10-01,vehicle_growth_pct_user_supplied_unverified,115.98,modified_z_gt_5,FLAG_ONLY_RETAIN_OBSERVATION,UNVERIFIED

@@ -1,0 +1,2 @@
+snapshot_date,state_or_ut,fuel,petrol_vat_text,vat_rate_pct_extracted,source_file,source_status,note
+2026-08-12,Delhi,Petrol,19.40% VAT,19.4,1786515386_PP_3_SalesTax_12.08.csv,current_snapshot_only_not_historical_effective_date,PPAC table is posted 12.08.2026. Do not backfill this rate across earlier months; no historical effective-date series supplied.

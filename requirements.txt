@@ -1,0 +1,8 @@
+# Exact versions used for the audited Python 3.13 run.
+numpy==2.3.5
+pandas==2.2.3
+scikit-learn==1.8.0
+PyYAML==6.0.3
+pytest==9.0.2
+xlrd==2.0.2
+pypdf==7.2.0
