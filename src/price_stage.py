@@ -230,3 +230,81 @@ def evaluate_price_stage(
             metrics_rows.append({"horizon": horizon, "model": model_name, **metrics})
     metrics = pd.DataFrame(metrics_rows).sort_values(["horizon", "mae"]).reset_index(drop=True)
     return forecasts, metrics
+
+
+def forecast_future_price(
+    df: pd.DataFrame,
+    horizon: int,
+    initial_train_rows: int = 48,
+    release_lags_months: dict[str, int] | None = None,
+    price_target_release_lag_months: int = 0,
+) -> dict[str, object]:
+    """Forecast a future Delhi petrol monthly mean using the validated price baselines."""
+    if type(horizon) is not int or horizon not in (1, 3, 6, 12):
+        raise ValueError("horizon must be one of 1, 3, 6, or 12 months")
+    if type(initial_train_rows) is not int or initial_train_rows < 1:
+        raise ValueError("initial_train_rows must be positive")
+    if type(price_target_release_lag_months) is not int or price_target_release_lag_months < 0:
+        raise ValueError("price_target_release_lag_months must be non-negative")
+    if "retail_price_inr_litre" not in df.columns:
+        raise ValueError("Dataset is missing retail_price_inr_litre.")
+
+    price = pd.to_numeric(df["retail_price_inr_litre"], errors="coerce")
+    observed_positions = np.flatnonzero(price.notna().to_numpy())
+    if len(observed_positions) == 0:
+        raise ValueError("No observed Delhi petrol prices are available.")
+    df = df.iloc[: int(observed_positions[-1]) + 1].copy().reset_index(drop=True)
+    months = pd.DatetimeIndex(pd.to_datetime(df["month"]))
+    price = pd.Series(
+        pd.to_numeric(df["retail_price_inr_litre"], errors="coerce").to_numpy(dtype=float),
+        index=months,
+    )
+    origin_pos = len(df) - 1
+    origin_month = months[origin_pos]
+    current_price = float(price.iloc[origin_pos])
+    if not np.isfinite(current_price) or current_price <= 0:
+        raise ValueError("Latest observed Delhi petrol price must be positive.")
+    if origin_pos < horizon:
+        raise ValueError(f"Not enough history to forecast {horizon} months ahead.")
+
+    price_features = build_price_features(df, release_lags_months=release_lags_months)
+    log_price = np.log(price.where(price > 0))
+    supervised = price_features.copy()
+    supervised["target"] = log_price.shift(-horizon) - log_price
+    supervised["target_month"] = pd.Series(months, index=price_features.index).shift(-horizon)
+    supervised = supervised.dropna(subset=["target", "target_month"])
+    cutoff = origin_month - pd.DateOffset(months=price_target_release_lag_months)
+    train = supervised.loc[supervised["target_month"] <= cutoff]
+    if len(train) < initial_train_rows:
+        raise ValueError(
+            f"Only {len(train)} training pairs are available; at least "
+            f"{initial_train_rows} are required."
+        )
+
+    if horizon == 1:
+        model_name = "B0_no_change"
+        predicted_price = current_price
+        model_description = "No-change baseline using the latest observed monthly price."
+    else:
+        model_name = "B2_market_only"
+        model_description = "Ridge model using price history and available market features."
+        feature_columns = list(price_features.columns)
+        model = _ridge_pipeline()
+        model.fit(train[feature_columns], train["target"].astype(float))
+        predicted_change = float(model.predict(price_features.iloc[[origin_pos]][feature_columns])[0])
+        predicted_price = current_price * float(np.exp(np.clip(predicted_change, -2, 2)))
+
+    return {
+        "fuel": "petrol",
+        "location": "Delhi",
+        "currency": "INR",
+        "unit": "litre",
+        "horizon_months": horizon,
+        "last_observed_month": origin_month.strftime("%Y-%m"),
+        "target_month": (origin_month + pd.DateOffset(months=horizon)).strftime("%Y-%m"),
+        "current_price_inr_litre": current_price,
+        "predicted_price_inr_litre": float(predicted_price),
+        "model": model_name,
+        "model_description": model_description,
+        "training_pairs": int(len(train)),
+    }

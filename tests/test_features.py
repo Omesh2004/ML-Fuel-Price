@@ -279,6 +279,28 @@ def test_price_foB_release_lag_is_applied_before_feature_generation():
     assert x.iloc[1]["petrol_fob_usd_bbl_t"] == df.loc[0, "petrol_fob_usd_bbl"]
 
 
+def test_future_price_forecast_uses_horizon_benchmark_and_latest_observation():
+    from src.price_stage import forecast_future_price
+
+    df = sample_data(120)
+    df.loc[119, "retail_price_inr_litre"] = np.nan
+    expected_current = df.loc[118, "retail_price_inr_litre"]
+    expected_origin_month = df.loc[118, "month"]
+
+    one_month = forecast_future_price(df, horizon=1)
+    assert one_month["model"] == "B0_no_change"
+    assert one_month["last_observed_month"] == expected_origin_month.strftime("%Y-%m")
+    assert one_month["predicted_price_inr_litre"] == expected_current
+
+    three_month = forecast_future_price(df, horizon=3)
+    assert three_month["model"] == "B2_market_only"
+    assert three_month["target_month"] == (
+        expected_origin_month + pd.DateOffset(months=3)
+    ).strftime("%Y-%m")
+    assert three_month["predicted_price_inr_litre"] > 0
+    assert three_month["training_pairs"] >= 48
+
+
 def test_backtest_readiness_uses_horizon_specific_training_rows_and_full_holdout():
     from src.validation import assess_backtest_readiness
 

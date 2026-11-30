@@ -39,6 +39,15 @@ python run.py
 python -m pytest -q
 ```
 
+Start the local HTML forecast page:
+
+```powershell
+python prepare_data.py
+python app.py
+```
+
+Open `http://127.0.0.1:8000`. The page calls the local `/api/predict` endpoint; it supports Delhi petrol only. One-month forecasts use the no-change baseline, and 3-, 6- and 12-month forecasts use the market-only Ridge model. Diesel is intentionally unavailable because no diesel-price target is in the training data.
+
 Schema/QC only:
 
 ```bash
@@ -123,6 +132,7 @@ The source reports are archived and the generated patches are reproducible with 
 - **Stage 1 direct demand:** naïve, seasonal-naïve and 36-month median seasonal-drift baselines, Ridge, Random Forest and HistGradientBoosting. The seasonal-drift model adds a trailing median year-over-year change to the last available same-season value; it is reported as a challenger, not automatically selected.
 - **Hybrid demand:** fleet × fuel-intensity design; disabled unless demand and verified active petrol-fleet history are sufficient.
 - **Stage 2 price:** B0 no-change, B2 market-only Ridge and B4 market plus cross-fitted demand where Stage 1 history is sufficient.
+- **Local HTML forecast UI:** select petrol and a 1/3/6/12-month horizon; the local Python server returns the model prediction as JSON. It does not expose a diesel option or serve forecasts beyond Delhi.
 - **Validation:** expanding-window rolling origin for horizons 1, 3, 6 and 12 months; the standard report scores the last 24 target months; minimum 84-month initial history; no random shuffle. A separate development check used 48 rolling target months ending 2024-10, with later months excluded.
 - **Metrics:** MAE, MSE, RMSE, MAPE, sMAPE, WAPE, bias, bias percentage, MASE and R² where defined.
 
