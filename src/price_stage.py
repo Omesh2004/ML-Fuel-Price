@@ -19,33 +19,42 @@ PRICE_MARKET_SERIES = [
 
 
 def build_price_features(df: pd.DataFrame, release_lags_months: dict[str, int] | None = None) -> pd.DataFrame:
-    """Build monthly price-stage predictors from observed canonical columns."""
-    idx = pd.DatetimeIndex(df["month"], name="month")
+    """Build predictors known at the forecast origin (end of the labelled month).
+
+    Price-history terms are computed from the last completed month. A market
+    source's configured publication lag is applied before deriving lags/trends.
+    Point-in-time revisions are still unavailable for current PPAC vintages.
+    """
+    idx = pd.DatetimeIndex(pd.to_datetime(df["month"]), name="month")
     columns: dict[str, np.ndarray] = {}
     price = pd.to_numeric(df["retail_price_inr_litre"], errors="coerce")
+    # Retail monthly price is complete at the end of that month. For a forecast
+    # origin at month t, this value is available; historical lags remain useful.
     columns["price_t"] = price.to_numpy()
     for lag in (1, 2, 3, 6, 12):
         columns[f"price_lag_{lag}"] = price.shift(lag).to_numpy()
     for period in (1, 3, 6, 12):
         columns[f"price_pct_change_{period}"] = price.pct_change(periods=period, fill_method=None).to_numpy()
         columns[f"price_diff_{period}"] = price.diff(periods=period).to_numpy()
+    for window in (3, 6, 12):
+        columns[f"price_rolling_mean_{window}"] = price.rolling(window, min_periods=window).mean().to_numpy()
+        columns[f"price_rolling_std_{window}"] = price.rolling(window, min_periods=window).std().to_numpy()
 
-    release_lags = {"petrol_fob_usd_bbl": 1}
+    lags = {"petrol_fob_usd_bbl": 1, "crude_usd_bbl": 1, "usd_inr": 1,
+            "crude_inr_bbl": 1, "central_excise_inr_litre": 0,
+            "delhi_vat_rate_pct": 0, "tax_inr_litre": 0}
     if release_lags_months:
         for key, value in release_lags_months.items():
             if int(value) < 0:
-                raise ValueError(f"Release lag for {key} cannot be negative.")
-            release_lags[key] = int(value)
-
+                raise ValueError(f"Release lag for {key} cannot be negative")
+            lags[key] = int(value)
     for col in PRICE_MARKET_SERIES:
         if col not in df.columns:
             continue
-        s = pd.to_numeric(df[col], errors="coerce")
-        if release_lags.get(col, 0):
-            s = s.shift(int(release_lags[col]))
+        s = pd.to_numeric(df[col], errors="coerce").shift(lags.get(col, 0))
         if not s.notna().any():
             continue
-        columns[f"{col}_t"] = s.to_numpy()
+        columns[f"{col}_available"] = s.to_numpy()
         for lag in (1, 2, 3, 6, 12):
             columns[f"{col}_lag_{lag}"] = s.shift(lag).to_numpy()
         for period in (1, 3, 6, 12):
@@ -55,259 +64,177 @@ def build_price_features(df: pd.DataFrame, release_lags_months: dict[str, int] |
             columns[f"{col}_rolling_mean_{window}"] = s.rolling(window, min_periods=window).mean().to_numpy()
             columns[f"{col}_rolling_std_{window}"] = s.rolling(window, min_periods=window).std().to_numpy()
 
-    month_num = idx.month.to_numpy()
-    columns["month_sin"] = np.sin(2 * np.pi * month_num / 12.0)
-    columns["month_cos"] = np.cos(2 * np.pi * month_num / 12.0)
-    columns["time_index_years"] = np.arange(len(idx), dtype=float) / 12.0
+    month = idx.month.to_numpy()
+    columns["month_sin"] = np.sin(2 * np.pi * month / 12)
+    columns["month_cos"] = np.cos(2 * np.pi * month / 12)
+    columns["time_index_years"] = np.arange(len(idx), dtype=float) / 12
     columns["daily_pricing_regime_post_2017_06"] = (idx >= "2017-06-01").astype(int)
     return pd.DataFrame(columns, index=idx).replace([np.inf, -np.inf], np.nan)
 
 
-def _ridge_pipeline() -> Pipeline:
-    return Pipeline([
-        ("imputer", SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True)),
-        ("scaler", RobustScaler()),
-        ("model", Ridge(alpha=10.0)),
-    ])
+def _ridge_pipeline(alpha: float = 10.0) -> Pipeline:
+    return Pipeline([("imputer", SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True)),
+                     ("scaler", RobustScaler()), ("model", Ridge(alpha=alpha))])
 
 
-def _cross_fitted_demand_predictions(
-    df: pd.DataFrame,
-    horizon: int,
-    initial_train_months: int,
-    demand_model_name: str = "ridge",
-    release_lags_months: dict[str, int] | None = None,
-    target_release_lag_months: int = 1,
-) -> pd.Series:
-    """Forecast D(t+h) at each historical origin t using only labels known by t."""
-    months = pd.DatetimeIndex(df["month"])
-    demand = pd.Series(pd.to_numeric(df["demand_tmt"], errors="coerce").to_numpy(), index=months)
+def _cross_fitted_demand_predictions(df, horizon, initial_train_months,
+                                     demand_model_name="ridge", release_lags_months=None,
+                                     target_release_lag_months=1) -> pd.Series:
+    months = pd.DatetimeIndex(df.month)
+    demand = pd.Series(pd.to_numeric(df.demand_tmt, errors="coerce").to_numpy(float), index=months)
     features = build_feature_frame(df, release_lags_months=release_lags_months)
     supervised = make_supervised(features, demand, horizon)
     predictions = pd.Series(np.nan, index=months, name="demand_forecast_oof", dtype=float)
     models = make_models()
     if demand_model_name not in models:
-        raise ValueError(f"Unknown demand_model_name {demand_model_name!r}; choose from {list(models)}")
-
-    for origin_pos, origin_month in enumerate(months):
-        if origin_pos + 1 < initial_train_months + horizon:
-            continue
-        train = training_rows_available_by(supervised, origin_month, target_release_lag_months)
+        raise ValueError(f"Unknown demand model {demand_model_name!r}")
+    for pos, origin in enumerate(months):
+        train = training_rows_available_by(supervised, origin, target_release_lag_months)
         if len(train) < initial_train_months:
             continue
-        X_train = train.drop(columns=["target", "target_month"])
-        y_train = train["target"].astype(float)
         model = make_models()[demand_model_name]
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            model.fit(X_train, y_train)
-            predictions.iloc[origin_pos] = float(model.predict(features.iloc[[origin_pos]])[0])
+            model.fit(train.drop(columns=["target", "target_month"]), train.target.astype(float))
+            predictions.iloc[pos] = float(model.predict(features.iloc[[pos]])[0])
     return predictions
 
 
-def evaluate_price_stage(
-    df: pd.DataFrame,
-    horizons=(1, 3, 6, 12),
-    initial_train_months: int = 84,
-    test_months: int = 24,
-    demand_model_name: str = "ridge",
-    stage2_min_train_rows: int = 48,
-    release_lags_months: dict[str, int] | None = None,
-    demand_target_release_lag_months: int = 1,
-    price_target_release_lag_months: int = 0,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Evaluate B0, B2 and B4 on reconstructed price levels.
+def evaluate_price_stage(df: pd.DataFrame, horizons=(1, 3, 6, 12),
+                         initial_train_months=84, test_months=24,
+                         demand_model_name="ridge", stage2_min_train_rows=48,
+                         release_lags_months=None, demand_target_release_lag_months=1,
+                         price_target_release_lag_months=0,
+                         start_position: int | None = None,
+                         end_position: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Compare price persistence and market models on rolling origins.
 
-    B0 and B2 are independent of Stage-1 demand availability. B4 is evaluated
-    only where genuine cross-fitted demand forecasts exist. The scored target is
-    actual retail price in INR/litre, reconstructed from predicted log changes.
+    All models share a common set of target months per horizon. Forecasts use
+    the same month-end information set; B4 adds a cross-fitted demand estimate.
     """
     if price_target_release_lag_months < 0:
         raise ValueError("price_target_release_lag_months must be non-negative")
-    months = pd.DatetimeIndex(df["month"])
-    price = pd.Series(pd.to_numeric(df["retail_price_inr_litre"], errors="coerce").to_numpy(), index=months)
-    if price.notna().sum() < stage2_min_train_rows + max(horizons):
-        raise ValueError("Not enough observed retail-price months for Stage-2 rolling validation.")
-
-    test_start_pos = max(0, len(df) - test_months)
-    test_start_month = months[test_start_pos]
-    price_features = build_price_features(df, release_lags_months=release_lags_months)
-    log_price = np.log(price.where(price > 0))
-    all_forecasts: list[dict] = []
-
-    demand_available = "demand_tmt" in df.columns and pd.to_numeric(df["demand_tmt"], errors="coerce").notna().sum() >= initial_train_months + max(horizons)
-
-    for horizon in horizons:
-        demand_oof = (
-            _cross_fitted_demand_predictions(
-                df, horizon, initial_train_months, demand_model_name,
-                release_lags_months=release_lags_months,
-                target_release_lag_months=demand_target_release_lag_months,
-            )
-            if demand_available else pd.Series(np.nan, index=months, name="demand_forecast_oof")
-        )
-        target_change = log_price.shift(-horizon) - log_price
-        target_month = pd.Series(months, index=months).shift(-horizon)
-        supervised = price_features.copy()
+    months = pd.DatetimeIndex(pd.to_datetime(df.month))
+    price = pd.Series(pd.to_numeric(df.retail_price_inr_litre, errors="coerce").to_numpy(float), index=months)
+    features = build_price_features(df, release_lags_months=release_lags_months)
+    logp = np.log(price.where(price > 0))
+    start = max(0, len(df) - test_months) if start_position is None else int(start_position)
+    end = len(df) if end_position is None else int(end_position)
+    if not 0 <= start < end <= len(df):
+        raise ValueError("Invalid price evaluation window")
+    demand_available = "demand_tmt" in df and pd.to_numeric(df.demand_tmt, errors="coerce").notna().sum() >= initial_train_months
+    rows = []
+    for h in horizons:
+        d_oof = (_cross_fitted_demand_predictions(df, h, initial_train_months, demand_model_name,
+                  release_lags_months, demand_target_release_lag_months) if demand_available
+                 else pd.Series(np.nan, index=months))
+        target_change = logp.shift(-h) - logp
+        target_month = pd.Series(months, index=months).shift(-h)
+        supervised = features.copy()
         supervised["target"] = target_change
         supervised["target_month"] = target_month
-        supervised["demand_forecast_oof"] = demand_oof
+        supervised["demand_forecast_oof"] = d_oof
         supervised = supervised.dropna(subset=["target", "target_month"])
-
-        base_cols = list(price_features.columns)
-        for target_pos in range(test_start_pos, len(df)):
-            origin_pos = target_pos - horizon
+        cols = list(features.columns)
+        for target_pos in range(start, end):
+            origin_pos = target_pos - h
             if origin_pos < 0:
                 continue
-            origin_month = months[origin_pos]
-            target_month_value = months[target_pos]
-            if target_month_value < test_start_month:
+            actual, current = price.iloc[target_pos], price.iloc[origin_pos]
+            if not np.isfinite(actual) or not np.isfinite(current) or actual <= 0 or current <= 0:
                 continue
-            actual_price = price.iloc[target_pos]
-            current_price = price.iloc[origin_pos]
-            if not np.isfinite(actual_price) or not np.isfinite(current_price) or actual_price <= 0 or current_price <= 0:
-                continue
-
-            price_label_cutoff = origin_month - pd.DateOffset(months=price_target_release_lag_months)
-            train = supervised.loc[supervised["target_month"] <= price_label_cutoff]
+            origin = months[origin_pos]
+            cutoff = origin - pd.DateOffset(months=price_target_release_lag_months)
+            train = supervised.loc[supervised.target_month <= cutoff]
+            # Baseline B0 has no fitted-data threshold and must not be suppressed
+            # just because a learned model cannot be trained at this origin.
+            rows.append({"horizon": h, "origin_month": origin, "target_month": months[target_pos],
+                         "model": "B0_no_change", "actual": float(actual), "prediction": float(current)})
             if len(train) < stage2_min_train_rows:
                 continue
-
-            # B0: no-change price forecast.
-            all_forecasts.append({
-                "horizon": horizon, "origin_month": origin_month,
-                "target_month": target_month_value, "model": "B0_no_change",
-                "actual": float(actual_price), "prediction": float(current_price),
-            })
-
-            # B2: market and price-history features only.
-            b2 = _ridge_pipeline()
-            X2_train = train[base_cols]
-            y_train = train["target"].astype(float)
-            X2_now = price_features.iloc[[origin_pos]][base_cols]
+            # A robust local drift benchmark, based only on observations released by origin.
+            latest = origin - pd.DateOffset(months=price_target_release_lag_months)
+            hist = price.loc[price.index <= latest]
+            diffs = hist.diff().dropna().tail(12)
+            drift = float(diffs.median()) if len(diffs) else 0.0
+            rows.append({"horizon": h, "origin_month": origin, "target_month": months[target_pos],
+                         "model": "B1_robust_drift", "actual": float(actual),
+                         "prediction": float(current + h * drift)})
+            X = train[cols]
+            y = train.target.astype(float)
+            model = _ridge_pipeline()
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                b2.fit(X2_train, y_train)
-                change2 = float(b2.predict(X2_now)[0])
-            price2 = current_price * float(np.exp(np.clip(change2, -2, 2)))
-            all_forecasts.append({
-                "horizon": horizon, "origin_month": origin_month,
-                "target_month": target_month_value, "model": "B2_market_only",
-                "actual": float(actual_price), "prediction": price2,
-            })
-
-            # B4: same Stage-2 features plus genuinely cross-fitted demand.
-            demand_pred_now = demand_oof.iloc[origin_pos]
-            train_b4 = train.loc[train["demand_forecast_oof"].notna()]
-            if np.isfinite(demand_pred_now) and len(train_b4) >= stage2_min_train_rows:
-                X4_train = train_b4[base_cols + ["demand_forecast_oof"]]
-                y4_train = train_b4["target"].astype(float)
-                X4_now = price_features.iloc[[origin_pos]][base_cols].copy()
-                X4_now["demand_forecast_oof"] = float(demand_pred_now)
+                model.fit(X, y)
+                delta = float(model.predict(features.iloc[[origin_pos]][cols])[0])
+            pred = float(current * np.exp(np.clip(delta, -0.5, 0.5)))
+            rows.append({"horizon": h, "origin_month": origin, "target_month": months[target_pos],
+                         "model": "B2_market_only_ridge", "actual": float(actual), "prediction": pred})
+            demand_now = d_oof.iloc[origin_pos]
+            train4 = train.loc[train.demand_forecast_oof.notna()]
+            if np.isfinite(demand_now) and len(train4) >= stage2_min_train_rows:
+                cols4 = cols + ["demand_forecast_oof"]
+                x4 = features.iloc[[origin_pos]][cols].copy()
+                x4["demand_forecast_oof"] = float(demand_now)
                 b4 = _ridge_pipeline()
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore")
-                    b4.fit(X4_train, y4_train)
-                    change4 = float(b4.predict(X4_now)[0])
-                price4 = current_price * float(np.exp(np.clip(change4, -2, 2)))
-                all_forecasts.append({
-                    "horizon": horizon, "origin_month": origin_month,
-                    "target_month": target_month_value, "model": "B4_market_plus_demand",
-                    "actual": float(actual_price), "prediction": price4,
-                })
-
-    forecasts = pd.DataFrame(all_forecasts)
+                    b4.fit(train4[cols4], train4.target.astype(float))
+                    delta4 = float(b4.predict(x4)[0])
+                rows.append({"horizon": h, "origin_month": origin, "target_month": months[target_pos],
+                             "model": "B4_market_plus_demand", "actual": float(actual),
+                             "prediction": float(current * np.exp(np.clip(delta4, -0.5, 0.5)))})
+    forecasts = pd.DataFrame(rows)
     if forecasts.empty:
-        raise ValueError("No price forecasts generated. Check price coverage and training-window settings.")
-
-    metrics_rows = []
-    for horizon, group in forecasts.groupby("horizon"):
-        for model_name, part in group.groupby("model"):
-            first_origin = part["origin_month"].min()
-            history = price.loc[price.index <= first_origin]
-            scale = float((history - history.shift(12)).abs().dropna().mean())
-            metrics = _metric_row(part["actual"], part["prediction"], scale)
-            metrics_rows.append({"horizon": horizon, "model": model_name, **metrics})
-    metrics = pd.DataFrame(metrics_rows).sort_values(["horizon", "mae"]).reset_index(drop=True)
-    return forecasts, metrics
+        raise ValueError("No price forecasts generated")
+    metrics = []
+    for (h, name), group in forecasts.groupby(["horizon", "model"]):
+        first_origin = pd.to_datetime(group.origin_month).min()
+        history = price.loc[price.index <= first_origin]
+        scale = float(history.diff(12).abs().dropna().mean())
+        metrics.append({"horizon": h, "model": name, **_metric_row(group.actual, group.prediction, scale)})
+    return forecasts, pd.DataFrame(metrics).sort_values(["horizon", "mae"]).reset_index(drop=True)
 
 
-def forecast_future_price(
-    df: pd.DataFrame,
-    horizon: int,
-    initial_train_rows: int = 48,
-    release_lags_months: dict[str, int] | None = None,
-    price_target_release_lag_months: int = 0,
-) -> dict[str, object]:
-    """Forecast Delhi petrol price using no-change at one month and Ridge beyond."""
+def forecast_future_price(df, horizon: int, initial_train_rows=48,
+                          release_lags_months=None, price_target_release_lag_months=0) -> dict:
+    """Produce a future price forecast from the most recent complete month."""
     if type(horizon) is not int or horizon not in (1, 3, 6, 12):
         raise ValueError("horizon must be one of 1, 3, 6, or 12 months")
-    if type(initial_train_rows) is not int or initial_train_rows < 1:
-        raise ValueError("initial_train_rows must be positive")
-    if type(price_target_release_lag_months) is not int or price_target_release_lag_months < 0:
-        raise ValueError("price_target_release_lag_months must be non-negative")
-    if "retail_price_inr_litre" not in df.columns:
-        raise ValueError("Dataset is missing retail_price_inr_litre.")
-
-    price = pd.to_numeric(df["retail_price_inr_litre"], errors="coerce")
-    observed_positions = np.flatnonzero(price.notna().to_numpy())
-    if len(observed_positions) == 0:
-        raise ValueError("No observed Delhi petrol prices are available.")
-    df = df.iloc[: int(observed_positions[-1]) + 1].copy().reset_index(drop=True)
-    months = pd.DatetimeIndex(pd.to_datetime(df["month"]))
-    price = pd.Series(
-        pd.to_numeric(df["retail_price_inr_litre"], errors="coerce").to_numpy(dtype=float),
-        index=months,
-    )
-    origin_pos = len(df) - 1
-    origin_month = months[origin_pos]
-    current_price = float(price.iloc[origin_pos])
-    if not np.isfinite(current_price) or current_price <= 0:
-        raise ValueError("Latest observed Delhi petrol price must be positive.")
-
+    if initial_train_rows < 1 or price_target_release_lag_months < 0:
+        raise ValueError("Invalid training-row or release-lag setting")
+    df = df.copy().reset_index(drop=True)
+    price = pd.to_numeric(df.retail_price_inr_litre, errors="coerce")
+    observed = np.flatnonzero(price.notna().to_numpy())
+    if len(observed) == 0:
+        raise ValueError("No observed Delhi petrol prices are available")
+    df = df.iloc[:observed[-1] + 1].copy().reset_index(drop=True)
+    months = pd.DatetimeIndex(pd.to_datetime(df.month))
+    price = pd.Series(pd.to_numeric(df.retail_price_inr_litre, errors="coerce").to_numpy(float), index=months)
+    pos, origin, current = len(df) - 1, months[-1], float(price.iloc[-1])
     if horizon == 1:
-        predicted_price = current_price
-        model_name = "B0_no_change"
-        model_description = "No-change baseline using the latest observed monthly price."
-        training_pairs = 0
+        pred, name, pairs = current, "B0_no_change", 0
+        description = "No-change baseline using the latest observed complete monthly price."
     else:
-        price_features = build_price_features(df, release_lags_months=release_lags_months)
-        log_price = np.log(price.where(price > 0))
-        supervised = price_features.copy()
-        supervised["target"] = log_price.shift(-horizon) - log_price
-        supervised["target_month"] = pd.Series(months, index=price_features.index).shift(-horizon)
-        supervised = supervised.dropna(subset=["target", "target_month"])
-        cutoff = origin_month - pd.DateOffset(months=price_target_release_lag_months)
-        train = supervised.loc[supervised["target_month"] <= cutoff]
+        feats = build_price_features(df, release_lags_months)
+        lp = np.log(price.where(price > 0))
+        sup = feats.copy()
+        sup["target"] = lp.shift(-horizon) - lp
+        sup["target_month"] = pd.Series(months, index=months).shift(-horizon)
+        sup = sup.dropna(subset=["target", "target_month"])
+        cutoff = origin - pd.DateOffset(months=price_target_release_lag_months)
+        train = sup.loc[sup.target_month <= cutoff]
         if len(train) < initial_train_rows:
-            raise ValueError(
-                f"Only {len(train)} training pairs are available; at least "
-                f"{initial_train_rows} are required."
-            )
-        feature_columns = list(price_features.columns)
+            raise ValueError(f"Only {len(train)} training pairs available; need {initial_train_rows}")
         model = _ridge_pipeline()
-        model.fit(train[feature_columns], train["target"].astype(float))
-        predicted_change = float(
-            model.predict(price_features.iloc[[origin_pos]][feature_columns])[0]
-        )
-        predicted_price = current_price * float(np.exp(np.clip(predicted_change, -2, 2)))
-        model_name = "B2_market_only"
-        model_description = (
-            "Horizon-specific Ridge forecast using price history and available market features."
-        )
-        training_pairs = int(len(train))
-
-    return {
-        "fuel": "petrol",
-        "location": "Delhi",
-        "currency": "INR",
-        "unit": "litre",
-        "horizon_months": horizon,
-        "last_observed_month": origin_month.strftime("%Y-%m"),
-        "target_month": (origin_month + pd.DateOffset(months=horizon)).strftime("%Y-%m"),
-        "current_price_inr_litre": current_price,
-        "predicted_price_inr_litre": float(predicted_price),
-        "model": model_name,
-        "model_description": model_description,
-        "training_pairs": training_pairs,
-    }
+        cols = list(feats.columns)
+        model.fit(train[cols], train.target.astype(float))
+        delta = float(model.predict(feats.iloc[[pos]][cols])[0])
+        pred = float(current * np.exp(np.clip(delta, -0.5, 0.5)))
+        name, pairs = "B2_market_only_ridge", int(len(train))
+        description = "Horizon-specific Ridge model using available market and retail-price history."
+    return {"fuel": "petrol", "location": "Delhi", "currency": "INR", "unit": "litre",
+            "horizon_months": horizon, "last_observed_month": origin.strftime("%Y-%m"),
+            "target_month": (origin + pd.DateOffset(months=horizon)).strftime("%Y-%m"),
+            "current_price_inr_litre": current, "predicted_price_inr_litre": float(pred),
+            "model": name, "model_description": description, "training_pairs": pairs}

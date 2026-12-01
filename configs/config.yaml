@@ -1,4 +1,4 @@
-# Real-data pipeline configuration. Source targets are not imputed.
+# Real-data pipeline configuration. Do not synthesize or impute targets.
 raw_data_path: data/raw/petrol_btp_monthly_master_uploaded.csv
 data_path: data/processed/monthly_master.csv
 updates_paths:
@@ -14,15 +14,18 @@ release_lags_months:
   gdp_real: 2
   petrol_fob_usd_bbl: 1
   petrol_fleet_vehicles: 1
+  crude_usd_bbl: 1
+  usd_inr: 1
+  crude_inr_bbl: 1
 target_release_lag_months: 1
-# Daily pump prices are aggregated to complete calendar months; the forecast origin is month-end.
+# Monthly retail-price aggregates are treated as known at month-end origin.
 retail_price_target_release_lag_months: 0
 test_months: 24
-
-# Provisional only. Hybrid demand remains disabled until a verified active petrol
-# fleet series and an approved OMC/BIS fuel-density value are supplied.
+# Use earlier history for walk-forward development; latest 24 months are
+# reserved from model selection because they have already been inspected.
+development_end_month_exclusive: 2024-11-01
+development_start_month: 2018-01-01
+# Provisional only. Hybrid remains blocked until verified active petrol fleet data.
 density_kg_per_litre: 0.745
-
 demand_oof_model: ridge
 stage2_min_train_rows: 48
-

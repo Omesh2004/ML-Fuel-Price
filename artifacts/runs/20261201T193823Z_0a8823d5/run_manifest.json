@@ -1,0 +1,124 @@
+{
+  "run_id": "20261201T193823Z_0a8823d5",
+  "status": "COMPLETED",
+  "started_at_utc": "2026-12-01T19:38:23.628781+00:00",
+  "config_path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\configs\\config.yaml",
+  "config_sha256": "2796c695fde8cb53e2072fc9a16be9f6bdbafbc707295195171e2dd6762ba543",
+  "config": {
+    "raw_data_path": "data/raw/petrol_btp_monthly_master_uploaded.csv",
+    "data_path": "data/processed/monthly_master.csv",
+    "updates_paths": [
+      "data/updates/ppac_motor_spirit_full_history.csv",
+      "data/updates/ppac_delhi_petrol_monthly_pre2017.csv",
+      "data/updates/ppac_delhi_petrol_monthly_2017_06_2026_10.csv"
+    ],
+    "output_dir": "artifacts",
+    "horizons": [
+      1,
+      3,
+      6,
+      12
+    ],
+    "initial_train_months": 84,
+    "release_lags_months": {
+      "demand_tmt": 1,
+      "iip_index": 2,
+      "gdp_real": 2,
+      "petrol_fob_usd_bbl": 1,
+      "petrol_fleet_vehicles": 1,
+      "crude_usd_bbl": 1,
+      "usd_inr": 1,
+      "crude_inr_bbl": 1
+    },
+    "target_release_lag_months": 1,
+    "retail_price_target_release_lag_months": 0,
+    "test_months": 24,
+    "development_end_month_exclusive": "2024-11-01",
+    "development_start_month": "2018-01-01",
+    "density_kg_per_litre": 0.745,
+    "demand_oof_model": "ridge",
+    "stage2_min_train_rows": 48
+  },
+  "source_data": {
+    "path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\data\\raw\\petrol_btp_monthly_master_uploaded.csv",
+    "sha256": "ca0f878c43a278f735deb235798b34f54390ccc606bbd3cef1132b3dbbd6bd70"
+  },
+  "update_files": [
+    {
+      "path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\data\\updates\\ppac_motor_spirit_full_history.csv",
+      "sha256": "cf4b8401c124664b0515e168ed7a75c60bd32251ef8973c5d1b3417a392d863c"
+    },
+    {
+      "path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\data\\updates\\ppac_delhi_petrol_monthly_pre2017.csv",
+      "sha256": "bc2ca9d62a05c8889b311b32b322a23d2a41f931b5e7b559d8f9bd80e3cb8eb1"
+    },
+    {
+      "path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\data\\updates\\ppac_delhi_petrol_monthly_2017_06_2026_10.csv",
+      "sha256": "b282be0ba99802a2d6aa43d6cba4c6dcaa307c55459cc3331e6197f79a8704e8"
+    }
+  ],
+  "environment": {
+    "python": "3.13.14 (tags/v3.13.14:fd17997, Jun 10 2026, 13:03:48) [MSC v.1944 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "numpy": "2.3.5",
+    "pandas": "2.2.3",
+    "scikit_learn": "1.8.0",
+    "pyyaml": "6.0.3"
+  },
+  "stages": {
+    "direct_demand": {
+      "status": "SUCCEEDED",
+      "forecast_rows": 552,
+      "metrics_rows": 23,
+      "metrics_path": "artifacts\\runs\\20261201T193823Z_0a8823d5\\demand_direct_metrics.csv"
+    },
+    "hybrid_demand": {
+      "status": "BLOCKED_INSUFFICIENT_DATA",
+      "readiness": {
+        "ready": false,
+        "test_start_position": 163,
+        "test_months_expected": 24,
+        "test_months_observed": 0,
+        "train_rows_by_horizon": {
+          "1": 0,
+          "3": 0,
+          "6": 0,
+          "12": 0
+        },
+        "test_origin_observed_by_horizon": {},
+        "min_train_rows": 84,
+        "complete_holdout": false,
+        "enough_history": false
+      }
+    },
+    "retail_price": {
+      "status": "SUCCEEDED",
+      "forecast_rows": 380,
+      "metrics_rows": 16,
+      "metrics_path": "artifacts\\runs\\20261201T193823Z_0a8823d5\\price_stage_metrics.csv"
+    }
+  },
+  "prepared_data": {
+    "path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\data\\processed\\monthly_master.csv",
+    "sha256": "f1f46d1ef8c7f301c6628c8b03ea17a5bfa31eb0f95d6e217246488b2944d0e0",
+    "rows": 187,
+    "first_month": "2011-04",
+    "last_month": "2026-10",
+    "coverage": {
+      "demand_tmt": 187,
+      "retail_price_inr_litre": 187,
+      "crude_usd_bbl": 187,
+      "usd_inr": 0,
+      "petrol_fob_usd_bbl": 0,
+      "petrol_fleet_vehicles": 0
+    }
+  },
+  "completed_at_utc": "2026-12-01T19:39:56.119800+00:00",
+  "run_outputs": {
+    "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\artifacts\\runs\\20261201T193823Z_0a8823d5\\demand_direct_forecasts.csv": "4679937cc6f77be943ece2083795d6b9f844d6bb29eddcbe55e20ae146aa7e55",
+    "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\artifacts\\runs\\20261201T193823Z_0a8823d5\\demand_direct_metrics.csv": "d28ef2829e20b318caa4bf6c619869234e565bf3c899e59f543716bb242e7eee",
+    "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\artifacts\\runs\\20261201T193823Z_0a8823d5\\price_stage_forecasts.csv": "71114a4ddf8222d8ee5af8191724e7e363c3b70fa09baf7707d451c4c6d5cf5c",
+    "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\artifacts\\runs\\20261201T193823Z_0a8823d5\\price_stage_metrics.csv": "1f792bb87cb1172b664a2d5fd8cdcd082d23c053572def8262426e7591d6f2a2"
+  },
+  "preprocessing_report": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\artifacts\\preprocessing\\data_quality_report.md"
+}
