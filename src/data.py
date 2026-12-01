@@ -152,7 +152,11 @@ def apply_monthly_updates(
         if col not in permitted and not col.endswith(("_status", "_published_at", "_source_url", "_method", "_dataset_vintage")):
             raise ValueError(f"Update file contains unsupported column: {col}")
         if col.endswith(("_status", "_published_at", "_source_url", "_method", "_dataset_vintage")):
-            keyed.loc[upd.index, col] = upd[col].reindex(upd.index)
+            if col not in keyed.columns:
+                keyed[col] = pd.Series(pd.NA, index=keyed.index, dtype="string")
+            else:
+                keyed[col] = keyed[col].astype("string")
+            keyed.loc[upd.index, col] = upd[col].reindex(upd.index).astype("string")
             continue
         canonical = COLUMN_ALIASES.get(col, col)
         values = _to_numeric(upd[col])

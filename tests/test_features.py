@@ -183,6 +183,28 @@ def test_monthly_update_refuses_to_overwrite_observed_values(tmp_path):
     assert out["demand_tmt"].tolist() == [101.0, 110.0]
 
 
+def test_monthly_update_metadata_accepts_missing_values_after_string_values(tmp_path):
+    from src.data import apply_monthly_updates
+
+    base = pd.DataFrame({
+        "month": pd.to_datetime(["2020-01-01", "2020-02-01"]),
+    })
+    first_patch = tmp_path / "first_patch.csv"
+    second_patch = tmp_path / "second_patch.csv"
+    pd.DataFrame({
+        "month": ["2020-01-01"],
+        "demand_source_status": ["OBSERVED_REPORT"],
+    }).to_csv(first_patch, index=False)
+    pd.DataFrame({
+        "month": ["2020-02-01"],
+        "demand_source_status": [np.nan],
+    }).to_csv(second_patch, index=False)
+
+    out = apply_monthly_updates(base, [first_patch, second_patch])
+    assert out.loc[0, "demand_source_status"] == "OBSERVED_REPORT"
+    assert pd.isna(out.loc[1, "demand_source_status"])
+
+
 def test_supervised_training_target_cannot_cross_forecast_origin():
     from src.features import build_feature_frame, make_supervised
 
@@ -279,26 +301,41 @@ def test_price_foB_release_lag_is_applied_before_feature_generation():
     assert x.iloc[1]["petrol_fob_usd_bbl_t"] == df.loc[0, "petrol_fob_usd_bbl"]
 
 
-def test_future_price_forecast_uses_horizon_benchmark_and_latest_observation():
+def test_future_price_forecast_uses_horizon_specific_models():
     from src.price_stage import forecast_future_price
 
     df = sample_data(120)
     df.loc[119, "retail_price_inr_litre"] = np.nan
     expected_current = df.loc[118, "retail_price_inr_litre"]
     expected_origin_month = df.loc[118, "month"]
+    predictions = []
 
-    one_month = forecast_future_price(df, horizon=1)
-    assert one_month["model"] == "B0_no_change"
-    assert one_month["last_observed_month"] == expected_origin_month.strftime("%Y-%m")
-    assert one_month["predicted_price_inr_litre"] == expected_current
+    for horizon in (1, 3, 6, 12):
+        forecast = forecast_future_price(df, horizon=horizon)
+        assert forecast["model"] == ("B0_no_change" if horizon == 1 else "B2_market_only")
+        assert forecast["last_observed_month"] == expected_origin_month.strftime("%Y-%m")
+        assert forecast["target_month"] == (
+            expected_origin_month + pd.DateOffset(months=horizon)
+        ).strftime("%Y-%m")
+        assert forecast["predicted_price_inr_litre"] > 0
+        if horizon == 1:
+            assert forecast["predicted_price_inr_litre"] == expected_current
+        else:
+            assert forecast["training_pairs"] >= 48
+        predictions.append(forecast["predicted_price_inr_litre"])
+    assert len({round(value, 6) for value in predictions}) > 1
 
-    three_month = forecast_future_price(df, horizon=3)
-    assert three_month["model"] == "B2_market_only"
-    assert three_month["target_month"] == (
-        expected_origin_month + pd.DateOffset(months=3)
-    ).strftime("%Y-%m")
-    assert three_month["predicted_price_inr_litre"] > 0
-    assert three_month["training_pairs"] >= 48
+
+def test_one_month_no_change_price_forecast_does_not_require_training_pairs():
+    from src.price_stage import forecast_future_price
+
+    df = pd.DataFrame({
+        "month": [pd.Timestamp("2026-10-01")],
+        "retail_price_inr_litre": [102.12],
+    })
+    forecast = forecast_future_price(df, horizon=1)
+    assert forecast["predicted_price_inr_litre"] == 102.12
+    assert forecast["target_month"] == "2026-11"
 
 
 def test_backtest_readiness_uses_horizon_specific_training_rows_and_full_holdout():

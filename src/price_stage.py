@@ -239,7 +239,7 @@ def forecast_future_price(
     release_lags_months: dict[str, int] | None = None,
     price_target_release_lag_months: int = 0,
 ) -> dict[str, object]:
-    """Forecast a future Delhi petrol monthly mean using the validated price baselines."""
+    """Forecast Delhi petrol price using no-change at one month and Ridge beyond."""
     if type(horizon) is not int or horizon not in (1, 3, 6, 12):
         raise ValueError("horizon must be one of 1, 3, 6, or 12 months")
     if type(initial_train_rows) is not int or initial_train_rows < 1:
@@ -264,35 +264,38 @@ def forecast_future_price(
     current_price = float(price.iloc[origin_pos])
     if not np.isfinite(current_price) or current_price <= 0:
         raise ValueError("Latest observed Delhi petrol price must be positive.")
-    if origin_pos < horizon:
-        raise ValueError(f"Not enough history to forecast {horizon} months ahead.")
-
-    price_features = build_price_features(df, release_lags_months=release_lags_months)
-    log_price = np.log(price.where(price > 0))
-    supervised = price_features.copy()
-    supervised["target"] = log_price.shift(-horizon) - log_price
-    supervised["target_month"] = pd.Series(months, index=price_features.index).shift(-horizon)
-    supervised = supervised.dropna(subset=["target", "target_month"])
-    cutoff = origin_month - pd.DateOffset(months=price_target_release_lag_months)
-    train = supervised.loc[supervised["target_month"] <= cutoff]
-    if len(train) < initial_train_rows:
-        raise ValueError(
-            f"Only {len(train)} training pairs are available; at least "
-            f"{initial_train_rows} are required."
-        )
 
     if horizon == 1:
-        model_name = "B0_no_change"
         predicted_price = current_price
+        model_name = "B0_no_change"
         model_description = "No-change baseline using the latest observed monthly price."
+        training_pairs = 0
     else:
-        model_name = "B2_market_only"
-        model_description = "Ridge model using price history and available market features."
+        price_features = build_price_features(df, release_lags_months=release_lags_months)
+        log_price = np.log(price.where(price > 0))
+        supervised = price_features.copy()
+        supervised["target"] = log_price.shift(-horizon) - log_price
+        supervised["target_month"] = pd.Series(months, index=price_features.index).shift(-horizon)
+        supervised = supervised.dropna(subset=["target", "target_month"])
+        cutoff = origin_month - pd.DateOffset(months=price_target_release_lag_months)
+        train = supervised.loc[supervised["target_month"] <= cutoff]
+        if len(train) < initial_train_rows:
+            raise ValueError(
+                f"Only {len(train)} training pairs are available; at least "
+                f"{initial_train_rows} are required."
+            )
         feature_columns = list(price_features.columns)
         model = _ridge_pipeline()
         model.fit(train[feature_columns], train["target"].astype(float))
-        predicted_change = float(model.predict(price_features.iloc[[origin_pos]][feature_columns])[0])
+        predicted_change = float(
+            model.predict(price_features.iloc[[origin_pos]][feature_columns])[0]
+        )
         predicted_price = current_price * float(np.exp(np.clip(predicted_change, -2, 2)))
+        model_name = "B2_market_only"
+        model_description = (
+            "Horizon-specific Ridge forecast using price history and available market features."
+        )
+        training_pairs = int(len(train))
 
     return {
         "fuel": "petrol",
@@ -306,5 +309,5 @@ def forecast_future_price(
         "predicted_price_inr_litre": float(predicted_price),
         "model": model_name,
         "model_description": model_description,
-        "training_pairs": int(len(train)),
+        "training_pairs": training_pairs,
     }

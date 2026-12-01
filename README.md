@@ -39,6 +39,14 @@ python run.py
 python -m pytest -q
 ```
 
+To run the pipeline and open the local forecast page in one step:
+
+```bash
+python start_app.py
+```
+
+The script runs `run.py`, starts the forecast server, checks the page and prediction endpoint, then opens the browser. Keep the terminal open while using the app; press Ctrl+C to stop the server.
+
 Start the local HTML forecast page:
 
 ```powershell
@@ -46,7 +54,7 @@ python prepare_data.py
 python app.py
 ```
 
-Open `http://127.0.0.1:8000`. The page calls the local `/api/predict` endpoint; it supports Delhi petrol only. One-month forecasts use the no-change baseline, and 3-, 6- and 12-month forecasts use the market-only Ridge model. Diesel is intentionally unavailable because no diesel-price target is in the training data.
+Open `http://127.0.0.1:8000`. The page calls the local `/api/predict` endpoint; it supports Delhi petrol only. One-month forecasts use the no-change baseline; 3-, 6- and 12-month forecasts use horizon-specific market-only Ridge predictions. Diesel is intentionally unavailable because no diesel-price target is in the training data.
 
 Schema/QC only:
 
