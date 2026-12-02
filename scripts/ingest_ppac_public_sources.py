@@ -176,21 +176,22 @@ def parse_daily_price_pdf(source_path: Path) -> pd.Series:
     return pd.Series(prices, name="retail_price_inr_litre").sort_index()
 
 
-def build_daily_price_patch(
+def build_daily_price_series(
     pdf_path: Path,
     revision_events_csv: Path,
-    output_path: Path,
     *,
-    end_month: str = "2026-10",
-    retrieved_on: str = "2026-11-29",
-) -> pd.DataFrame:
-    start = pd.Timestamp("2017-06-01")
-    end = pd.Period(end_month, freq="M").to_timestamp()
-    if end < start:
-        raise ValueError("end_month must be 2017-06 or later.")
-    end_date = end + pd.offsets.MonthEnd(0)
-
+    start_date: str | pd.Timestamp = "2011-04-01",
+    end_date: str | pd.Timestamp | None = None,
+) -> pd.Series:
+    """Reconstruct daily Delhi petrol prices from official PPAC sources."""
+    start = pd.Timestamp(start_date).normalize()
     daily_pdf = parse_daily_price_pdf(pdf_path)
+    end = daily_pdf.index.max() if end_date is None else pd.Timestamp(end_date).normalize()
+    if end < pd.Timestamp("2017-06-01"):
+        raise ValueError("end_date must be 2017-06-01 or later.")
+    if start > end:
+        raise ValueError("start_date must not be after end_date.")
+
     revision_events = pd.read_csv(revision_events_csv)
     required = {"effective_date", "petrol_rsp_inr_litre"}
     missing_columns = required.difference(revision_events.columns)
@@ -209,21 +210,17 @@ def build_daily_price_patch(
     if revision_events["effective_date"].duplicated().any():
         raise ValueError("PPAC revision events contain duplicate effective dates.")
 
-    june_dates = pd.date_range("2017-06-01", "2017-06-15", freq="D")
-    june_events = revision_events.loc[revision_events["effective_date"] <= june_dates[-1]]
-    if june_events.empty or june_events["effective_date"].max() > june_dates[-1]:
-        raise ValueError("PPAC revision history does not cover the first half of June 2017.")
+    transition_end = pd.Timestamp("2017-06-15")
     pre_daily: dict[pd.Timestamp, float] = {}
-    for date in june_dates:
-        eligible = june_events.loc[june_events["effective_date"] <= date]
+    for date in pd.date_range(start, transition_end, freq="D"):
+        eligible = revision_events.loc[revision_events["effective_date"] <= date]
         if eligible.empty:
             raise ValueError(f"No effective-date petrol price is available for {date:%Y-%m-%d}.")
         pre_daily[date] = float(eligible.iloc[-1]["petrol_rsp_inr_litre"])
 
-    pdf_start = pd.Timestamp("2017-06-16")
-    expected_pdf_dates = pd.date_range(pdf_start, end_date, freq="D")
-    available_pdf_dates = pd.DatetimeIndex(daily_pdf.index)
-    missing_pdf_dates = expected_pdf_dates.difference(available_pdf_dates)
+    pdf_start = transition_end + pd.Timedelta(days=1)
+    expected_pdf_dates = pd.date_range(pdf_start, end, freq="D")
+    missing_pdf_dates = expected_pdf_dates.difference(pd.DatetimeIndex(daily_pdf.index))
     if len(missing_pdf_dates):
         raise ValueError(
             "PPAC daily PDF is missing required dates: "
@@ -235,18 +232,39 @@ def build_daily_price_patch(
         date: float(daily_pdf.loc[date])
         for date in expected_pdf_dates
     })
-    expected_all_dates = pd.date_range(start, end_date, freq="D")
-    missing_all_dates = expected_all_dates.difference(pd.DatetimeIndex(daily_values))
-    if len(missing_all_dates):
+    expected_dates = pd.date_range(start, end, freq="D")
+    missing_dates = expected_dates.difference(pd.DatetimeIndex(daily_values))
+    if len(missing_dates):
         raise ValueError(
             "PPAC price sources do not cover every calendar day: "
-            f"{missing_all_dates.strftime('%Y-%m-%d').tolist()[:20]}"
+            f"{missing_dates.strftime('%Y-%m-%d').tolist()[:20]}"
         )
+    return pd.Series(
+        [daily_values[date] for date in expected_dates],
+        index=expected_dates,
+        name="retail_price_inr_litre",
+        dtype=float,
+    )
 
-    daily = pd.DataFrame({
-        "date": expected_all_dates,
-        "value": [daily_values[date] for date in expected_all_dates],
-    })
+
+def build_daily_price_patch(
+    pdf_path: Path,
+    revision_events_csv: Path,
+    output_path: Path,
+    *,
+    end_month: str = "2026-10",
+    retrieved_on: str = "2026-11-29",
+) -> pd.DataFrame:
+    start = pd.Timestamp("2017-06-01")
+    end = pd.Period(end_month, freq="M").to_timestamp()
+    if end < start:
+        raise ValueError("end_month must be 2017-06 or later.")
+    end_date = end + pd.offsets.MonthEnd(0)
+
+    daily_series = build_daily_price_series(
+        pdf_path, revision_events_csv, start_date=start, end_date=end_date
+    ).loc[start:end_date]
+    daily = daily_series.rename("value").rename_axis("date").reset_index()
     daily["month"] = daily["date"].dt.to_period("M").dt.to_timestamp()
     monthly = daily.groupby("month", sort=True).agg(
         retail_price_inr_litre=("value", "mean"),

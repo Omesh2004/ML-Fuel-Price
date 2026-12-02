@@ -41,6 +41,24 @@ python -m pytest -q
 
 The run manifest records coverage and stage readiness. Direct demand and price metrics can be generated with the complete targets; hybrid demand remains unavailable until a verified active petrol-fleet history is supplied.
 
+## Build the weekly dataset
+
+The canonical model master remains monthly. To produce a separate Monday-Sunday weekly table, run:
+
+```powershell
+python scripts/build_weekly_dataset.py
+```
+
+This writes `data/processed/weekly_master.csv` without changing the monthly master or existing model frequency. Weekly Delhi prices are means of the daily PPAC values; pre-June-2017 values are reconstructed from official effective-date revision events. Weekly demand is **estimated**, not observed weekly demand: each PPAC monthly total is distributed uniformly over its calendar days, then summed into weeks. Weeks crossing month boundaries combine the proportional daily allocations from each month. The CSV includes coverage-day counts and status/method columns; partial edge weeks are identifiable, and demand is blank beyond the latest month with reported demand. The 2026-04 through 2026-10 demand inputs remain provisional.
+
+To train and evaluate weekly models on a chronological fixed-origin holdout (last 20% by default), run:
+
+```powershell
+python scripts/train_test_weekly.py
+```
+
+Metrics and test forecasts are saved to `results/weekly/weekly_model_metrics.csv` and `results/weekly/weekly_test_forecasts.csv`. The evaluation compares ridge, random forest and histogram gradient boosting with last-week and 52-week seasonal-naive baselines. Forecasts are recursive across the holdout, so test-period targets are not fed back into later predictions. Demand metrics are only agreement scores against the monthly-to-weekly allocation estimates; they are not validation of true weekly fuel demand. Price metrics use complete weeks of daily-price averages.
+
 ## Interpretation limits
 
 1. The target is PPAC-reported All-India MS consumption in TMT. PPAC notes that MS sales include ethanol blending; it is not a pure petrol-litre series.
