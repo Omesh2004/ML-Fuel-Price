@@ -1,31 +1,57 @@
-# Real-data pipeline configuration. Do not synthesize or impute targets.
+# Petrol demand -> price forecasting pipeline (BTP, IIT Patna).
+# Targets are never synthesised or imputed.  Explanatory variables without an
+# official machine-readable source are filled from clearly labelled synthetic
+# best estimates (see data/updates/synthetic_drivers_monthly.csv); set
+# use_synthetic_drivers: false to run on observed/derived drivers only.
 raw_data_path: data/raw/petrol_btp_monthly_master_uploaded.csv
 data_path: data/processed/monthly_master.csv
 updates_paths:
   - data/updates/ppac_motor_spirit_full_history.csv
   - data/updates/ppac_delhi_petrol_monthly_pre2017.csv
   - data/updates/ppac_delhi_petrol_monthly_2017_06_2026_10.csv
+  - data/updates/rbi_usd_inr_monthly.csv
+  - data/updates/ppac_petrol_fob_monthly.csv
+  - data/updates/external_observed_drivers_monthly.csv
+synthetic_updates_path: data/updates/synthetic_drivers_monthly.csv
+use_synthetic_drivers: true
 output_dir: artifacts
+
 horizons: [1, 3, 6, 12]
+# Expanding window: at least 84 monthly training rows (report 6.10).
 initial_train_months: 84
+# Last 24 months are the untouched test period: never used for tuning or selection.
+test_months: 24
+# Models are selected on the development window: target months from this
+# month up to the start of the test period.
+development_start_month: 2018-01-01
+# Refit frequency (months) per window.  1 = refit at every origin.
+refit_every_months:
+  development: 3
+  test: 1
+random_seed: 42
+lstm_seeds: 3
+
+# Conservative publication lags (months) applied before feature construction.
 release_lags_months:
   demand_tmt: 1
   iip_index: 2
-  gdp_real: 2
+  gdp_real: 5
   petrol_fob_usd_bbl: 1
   petrol_fleet_vehicles: 1
+  vehicle_registrations: 1
+  ev_share: 1
   crude_usd_bbl: 1
   usd_inr: 1
   crude_inr_bbl: 1
+  rainfall_mm: 1
+  temperature_c: 1
 target_release_lag_months: 1
-# Monthly retail-price aggregates are treated as known at month-end origin.
+# Monthly retail-price means are complete at month end.
 retail_price_target_release_lag_months: 0
-test_months: 24
-# Use earlier history for walk-forward development; latest 24 months are
-# reserved from model selection because they have already been inspected.
-development_end_month_exclusive: 2024-11-01
-development_start_month: 2018-01-01
-# Provisional only. Hybrid remains blocked until verified active petrol fleet data.
-density_kg_per_litre: 0.745
-demand_oof_model: ridge
 stage2_min_train_rows: 48
+# Stage-1 model whose out-of-fold forecasts feed Stage 2 (B3/B4).
+# "selected" uses the development-selected demand model for each horizon.
+stage2_demand_model: selected
+# Density used for TMT -> litre conversion (report Eq. 3).  The hybrid TMT
+# forecast is invariant to it; it only scales the reported intensity.
+density_kg_per_litre: 0.745

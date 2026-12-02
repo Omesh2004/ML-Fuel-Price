@@ -1,0 +1,1263 @@
+--- Page 1 ---
+B.Tech Project (BTP) — Mid-Semester Report
+Machine Learning-Based Forecasting of Petrol Demand
+and Retail Price
+Using Socio-Economic, Mobility and Market Variables
+Students: Omesh Mehta (2301CB32)
+Ankit Chatterjee (2301CB57)
+Supervisor: Dr. Nitin Dutt Chaturvedi
+Department: Department of Chemical Engineering
+Institution: Indian Institute of Technology Patna
+Date of submission: 09 October 2026
+Signature of Supervisor
+
+--- Page 2 ---
+2 Abstract
+Petrol, known in Indian statistics as motor spirit, is one of the main fuels for road transport in India.
+How much of it is used depends on the size of the vehicle fleet, economic activity, travel patterns, the
+pump price and the spread of new vehicle technology. Even so, many forecasting studies predict fuel
+prices using nothing but earlier prices, which neither captures these drivers nor makes the forecast
+easy to explain. This project recasts the problem as a two-stage, demand-driven task. The first
+stage forecasts national petrol demand from socio-economic, transport and market variables. The
+second stage forecasts the retail petrol price using the demand forecast together with the current
+retail price, the crude-oil price, the exchange rate and taxation.
+The first stage pairs a physically meaningful accounting identity (demand equals vehicle stock×
+petrol share×distance travelled÷fuel efficiency, summed over vehicle classes) with multiple linear
+regression, ARIMA/ARIMAX, random forest, gradient boosting and LSTM models. Every model
+is compared with naïve and seasonal-naïve benchmarks. The second stage checks whether adding
+forecast demand improves the price forecast relative to an otherwise identical model that omits it.
+Evaluation uses rolling-origin validation, which respects time order and blocks data leakage, with
+MAE, RMSE, MAPE, MASE andR2 as metrics.
+An audit of data sources shows that official petrol consumption figures from PPAC are released
+monthly, not daily. The study is therefore designed at monthly resolution, and daily prices are av-
+eraged into months. At this mid-semester point the problem formulation, literature review, variable
+framework, data-source audit and validation design are finished, while data assembly, model training
+and evaluation remain to be done. No numerical results are reported.
+Keywords:petrol demand; motor spirit; machine learning; time-series forecasting; fuel price fore-
+casting; vehicle fleet; India.
+1
+
+--- Page 3 ---
+Contents
+2 Abstract 1
+3 Introduction 4
+3.1 Background . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4
+3.2 Importance and Relevance . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4
+3.3 Scope of the Project . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4
+3.4 Reporting Convention . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+4 Literature Review 5
+4.1 Crude-Oil and Fuel-Price Forecasting . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+4.2 Petroleum-Product Demand Forecasting . . . . . . . . . . . . . . . . . . . . . . . . . 6
+4.3 Petrol/Gasoline Demand Modelling . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+4.4 Machine-Learning Forecasting . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+4.5 Deep-Learning and Time-Series Forecasting . . . . . . . . . . . . . . . . . . . . . . . 7
+4.6 Studies Specific to India . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+4.7 Key Findings from Previous Studies . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+4.8 Research Gap . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+5 Objective & Motivation 8
+5.1 Objectives . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+5.2 Motivation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+5.3 Expected Outcomes . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+6 Methodology 9
+6.1 Overall Framework . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+6.2 Problem Definition and Notation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+6.3 Variables and Selection Criteria . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+6.4 Data Sources and Temporal Resolution . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+6.5 Pre-processing and Feature Engineering . . . . . . . . . . . . . . . . . . . . . . . . . 13
+6.6 Physically Interpretable Demand Formulation (Proposed) . . . . . . . . . . . . . . . 13
+6.7 Forecasting the Explanatory Variables . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+6.8 Stage-1 Demand Models . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+6.9 Stage-2 Price Model . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+6.10 Validation and Leakage Control . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+6.11 Error Metrics . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+6.12 Tools . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+6.13 Step-by-Step Approach and Justification . . . . . . . . . . . . . . . . . . . . . . . . . 17
+7 Results & Discussion 17
+7.1 Status of the Work . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 18
+7.2 Planned Analyses . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 18
+7.3 Basis of the Discussion . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 18
+7.4 Planned Figures and Tables . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 18
+2
+
+--- Page 4 ---
+8 Future Work / Plan 19
+8.1 Work Plan . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+8.2 Risks and Mitigation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+8.3 Possible Extensions . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+9 Conclusion 20
+9.1 Summary of Achievements . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 20
+9.2 Final Thoughts . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 20
+3
+
+--- Page 5 ---
+3 Introduction
+3.1 Background
+Road vehicles, mainly two-wheelers and passenger cars, burn most of the petrol sold in India, and
+official statistics list the product as motor spirit (MS). Consumption is shaped by the number and
+mix of vehicles, how far each one is driven, how efficient it is, income and economic activity, the
+retail price, seasonal and weather effects, and the uptake of substitutes such as electric vehicles.
+Transport as a whole makes up about one-fifth of India’s final energy demand [3], and econometric
+work on India has linked gasoline demand systematically to income and price [1, 2].
+Twoofficialdatastreamsunderpinthisproject. ThePetroleumPlanning&AnalysisCell(PPAC)
+releases all-India consumption of petroleum products, motor spirit included, month by month, with
+records going back to 1998–99 [4]. PPAC also publishes retail selling prices for petrol [5]. Petrol
+prices in India were freed from government control in June 2010 [2], and from 16 June 2017 the oil
+marketing companies (OMCs) have changed retail prices every day, with each new price applying
+from 6 a.m. [5, 6].
+The project began as a plan to forecast an energy price directly from its own history. That
+approach repeats past patterns without modelling what generates fuel demand, and it gives little
+help in explaining a forecast. On the advice of the supervisory team, the work now centres on petrol
+and treats demand as the first forecasting target:
+Earlier formulation: historical price→future price
+Present formulation: socio-economic, transport and market factors→petrol
+demand→petrol retail price
+3.2 Importance and Relevance
+Dependable petrol-demand forecasts matter for several reasons.
+•Supply planning.Demand projections feed into supply arrangements and stock planning for
+petroleum products, and through these into energy security [1].
+•Policy design.Decisions on fuel taxes, pricing and transport policy rely on knowing how
+consumption reacts to income, price and fleet composition [2].
+•Energy transition.Electric-vehicle uptake and efficiency gains change how fleet size trans-
+lates into petrol use. A model that represents the fleet explicitly can absorb such changes,
+whereas a model built on price history cannot.
+•Price analysis.Retail petrol prices depend on crude-oil cost, the exchange rate and taxes as
+well as demand. Asking whether forecast demand adds predictive information beyond those
+variables is a practical question in its own right.
+3.3 Scope of the Project
+The project covers the following.
+•Target 1 — petrol demand:all-India monthly motor-spirit consumption from PPAC,
+forecast 1, 3, 6 and 12 months ahead.
+•Target 2 — petrol retail price:a reference price (Delhi, with a four-metro average as a
+robustness check), forecast at the same horizons.
+4
+
+--- Page 6 ---
+•Methods:a physically interpretable demand identity; statistical, machine-learning and deep-
+learning models; rolling-origin validation; comparison with naïve benchmarks; and a test of
+whether forecast demand improves price forecasts.
+•Period:a candidate sample beginning in financial year 2011–12, after price deregulation [2].
+The final window will be settled after the data audit, with the COVID-19 period handled
+explicitly.
+Outside the scope are other fuels (diesel, CNG, LPG), electricity prices, state-level or outlet-level
+modelling, causal assessment of particular policies, and text- or news-based features, which are noted
+as future work.
+3.4 Reporting Convention
+So that established knowledge, proposals and findings stay clearly separate, each substantive state-
+ment in this report falls into one of three categories (Table 1).
+T able 1:Categories used to label statements in this report
+Category Meaning Marking in this report
+Established Backed by cited literature or official data
+sources
+Numbered citation, e.g. [1]
+Proposed Planned approach, assumptions and
+equations of this project
+Phrases such as “proposed”, “will”
+or “is to”
+Result Outcome produced by the project’s own
+implementation
+None at this stage
+No experimental result appears in this report. The equations in Section 6 are proposed formu-
+lations and have not been validated.
+4 Literature Review
+The relevantliterature is grouped under six headings: crude-oil and fuel-price forecasting; petroleum-
+product demand forecasting; petrol/gasoline demand modelling; machine-learning forecasting; deep-
+learning and time-series forecasting; and India-specific studies. The bibliographic details of each
+cited paper were verified against the publisher or a bibliographic database. Papers mentioned in the
+project’s working notes whose details are still unverified are labelled P1–P3 and listed separately
+among the references.
+4.1 Crude-Oil and Fuel-Price Forecasting
+Jovanovic et al. [7] predicted West Texas Intermediate (WTI) crude-oil prices one, three and five
+steps ahead from daily data spanning January 1986 to July 2022. They used a single-layer LSTM
+network whose settings were optimised with a modified salp swarm algorithm (including a dispu-
+tation operator), applied both to the raw series and to components extracted by variational mode
+decomposition. Their hybrid beat the other metaheuristic-tuned LSTM variants it was compared
+with. The inputs were price history alone and the target was an international crude benchmark,
+not a domestic retail price. The study is useful here for its multi-step setup and for showing how
+strongly LSTM accuracy depends on tuning.
+Shah and Thaker [8] forecast Indian crude-oil prices from monthly data between April 2000 and
+October 2023 with a hybrid ARIMA–GARCH model, where ARIMA models the conditional mean
+5
+
+--- Page 7 ---
+and GARCH the changing volatility. The model is univariate, so no explanatory variables are used.
+It offers an Indian, monthly precedent for using ARIMA as a benchmark.
+Guan et al. [9] predicted the direction of international natural-gas prices by combining price
+history, encodedwithabidirectionalLSTM,andnewstext, encodedwithBERT.Theworkillustrates
+that a price forecast can be conditioned on information beyond past prices, which is the idea adopted
+here, with forecast demand serving as the extra information. The commodity, the target (direction
+rather than level) and the text inputs all differ from the present problem.
+The working notes also contain a review of machine-learning ensembles for crude-oil price fore-
+casting [P1] and a comparison of ARIMA and GARCH for Nigerian crude-oil prices [P2]. They
+support two methodological choices made here: comparing or combining several models instead of
+presuming one is best, and keeping ARIMA-type models as time-series benchmarks.
+4.2 Petroleum-Product Demand Forecasting
+Sharma, Baby and Raghu [10] forecast all-India high-speed diesel (HSD) demand from monthly data
+for 1991–2022. They compared a multilayer-perceptron neural network and an extreme learning
+machine against ARIMA and exponential smoothing, and the multilayer perceptron came out best
+among these. This is a close precedent for monthly, all-India, machine-learning demand forecasting
+of a petroleum product, although the fuel is diesel and no price stage is involved. The working notes
+also include a deep-learning study of consumption of several petroleum products (LPG, HSD, ATF
+and bitumen) [P3].
+At the system level, NITI Aayog’s transport scenario study [3] covers passenger and freight
+demand, modal mix, technology and energy use in India. It is a scenario framework, not a statistical
+forecasting model, and it supports treating fleet composition and technology as demand drivers.
+4.3 Petrol/Gasoline Demand Modelling
+Agrawal [1] estimated long- and short-run demand relationships for crude oil, diesel and petrol in
+India using ARDL and error-correction models, and projected demand to 2025 under different GDP-
+growth and oil-price scenarios. The projections implied petrol demand growing by roughly 6.8% a
+year. The analysis is annual and scenario-driven and has no fleet or mobility variables. Since most
+of the projection window (2012–2025) has now passed, the projections can be checked against official
+consumption data.
+Kanjilal and Ghosh [2] examined Indian gasoline demand from 1971–72 to 2012–13. Using
+Johansen–Juselius and ARDL bounds tests, they found that gasoline demand, real price and real
+GDP are cointegrated, with long-run demand strongly responsive to real income and real price. The
+sample is annual and small, and prices were administered for much of it, so the estimated price
+elasticities describe a regulated regime. The 2010 deregulation mentioned in [2] is why this project
+proposes a sample that starts after that date.
+4.4 Machine-Learning Forecasting
+Li, Zhou and Hensher [11] forecast Australian automobile gasoline demand using machine-learning
+regression inside an autoregressive and structural model. They report that the choice of training
+period strongly affects accuracy, that errors are tied to structural change in the economy, and that
+performance is poor under event-driven uncertainty. Three design requirements for this project
+follow: the training window and structural breaks must be handled explicitly, evaluation must be
+strictly out of sample, and the COVID-19 period needs specific treatment. The Indian diesel study
+6
+
+--- Page 8 ---
+[10] makes the same kind of comparison, neural network versus ARIMA and exponential smoothing,
+on Indian data.
+4.5 Deep-Learning and Time-Series Forecasting
+In the literature reviewed, deep learning is applied mainly to price series: LSTM with decomposition
+and optimisation for crude oil [7], and BiLSTM with news embeddings for natural gas [9]. Classical
+time-series models are still used for Indian crude-oil prices [8]. Together these studies show that both
+sequence models and ARIMA-type models are established in energy forecasting. They do not show
+which does better on a short monthly series of national petrol demand, and that series is expected to
+hold only about 175 observations. At that size, data-hungry models such as LSTM risk over-fitting,
+so simple models must stay in the comparison as serious competitors.
+4.6 Studies Specific to India
+The Indian studies reviewed form three groups: econometric petrol-demand studies on annual data
+[1, 2]; machine-learning demand forecasting for diesel on monthly data [10]; and price forecasting
+for crude oil on monthly data [8]. None of them combines monthly petrol demand, explicit fleet
+variables and a following retail-price stage.
+4.7 Key Findings from Previous Studies
+•Income (GDP) and price are consistently related to gasoline demand in India [1, 2], so both
+belong in the demand model.
+•Machine-learning and neural-network models have worked for petroleum-product and gasoline
+demand [10, 11], but forecast quality depends on the training window and worsens around
+structural change [11].
+•Price-forecasting studies lean mostly on price history, using ARIMA-type and LSTM-type
+models [7, 8], with some use of outside information [9].
+•The price regime matters: prices were administered before 2010 and have been revised daily
+since 2017 [2, 5, 6], so dynamics differ between sub-periods.
+•Reported model rankings hold only for the data and period of each study and cannot be carried
+over to national petrol demand without testing.
+4.8 Research Gap
+Among the studies reviewed, the following gaps stand out.
+G1.Indian petrol-demand studies are mostly annual econometric analyses [1, 2]; a monthly com-
+parison of statistical and machine-learning models using explicit fleet and mobility variables
+was not found.
+G2.Price-forecasting studies mostly rely on price history [7, 8]. No test was found of whether a
+demand forecast adds information to an Indian retail-petrol price forecast beyond crude-oil
+price, exchange rate and tax. The answer is not obvious in advance, because OMCs set Indian
+retail prices rather than market clearing [5, 6].
+G3.The machine-learning studies reviewed treat demand as a black box. Tying the model to a
+physical identity in vehicle stock, distance travelled and fuel efficiency lets the learned parts
+be interpreted and compared with the econometric elasticities in [1, 2].
+7
+
+--- Page 9 ---
+G4.Strict rolling-origin evaluation with leakage control and explicit handling of structural breaks
+is called for in [11] but is not applied consistently.
+These gaps motivate the framework proposed here: an integrated, demand-driven design in which
+petrol demand is forecast first from explanatory variables and the forecast is then fed into the price
+stage. This statement refers only to the sources reviewed in this report and does not claim the
+framework is unprecedented; a systematic database search should be completed before the final
+report makes any novelty claim.
+5 Objective & Motivation
+5.1 Objectives
+The central problem is to build a machine-learning-based, demand-driven framework that forecasts
+petrol demand from past demand and from socio-economic, transport, mobility and market variables,
+and then forecasts the retail petrol price using that demand forecast. The objectives are:
+O1.Identify the determinants of petrol demand and assemble a monthly dataset of petrol demand,
+petrol price and chosen drivers from official sources.
+O2.Formulate a physically interpretable demand identity based on vehicle stock, petrol share,
+distance travelled and fuel efficiency, together with a hybrid specification derived from it.
+O3.Build and compare statistical, machine-learning and deep-learning models of petrol demand
+against naïve benchmarks.
+O4.Define how the future values of explanatory variables, needed for multi-step demand forecasts,
+will be obtained.
+O5.Build a price-forecasting stage that uses forecast demand, and test by ablation whether
+forecast demand improves price forecasts.
+O6.Evaluate every model by rolling-origin validation with leakage control, using MAE, RMSE,
+MAPE, MASE andR2, and choose the final models on out-of-sample performance.
+O7.Produce demand and price forecasts from the chosen models, with a statement of assumptions
+and limitations.
+Research questions and hypotheses.The following are hypotheses to be tested, not expected
+outcomes.
+H1.Models that use exogenous drivers forecast monthly petrol demand more accurately out of
+sample than seasonal-naïve and ARIMA benchmarks.
+H2.A hybrid model built on the physical identity reaches accuracy comparable to a direct
+machine-learning model while staying interpretable.
+H3.Adding forecast demand to the price model lowers out-of-sample price error relative to the
+same model without it. Because Indian retail prices are set administratively, H3 may be
+rejected, and a negative result will be reported as such.
+5.2 Motivation
+Petrol demand is not a stand-alone time series. It arises from transport activity, vehicle ownership,
+economic conditions, fuel price and outside factors, and a forecast that cannot be traced back to
+8
+
+--- Page 10 ---
+these is hard to defend or to update when the fleet or technology shifts. Two points drove the choice
+of topic.
+•Interpretability.A model that maps the price at timetto the price att+ 1can reproduce
+history but explains little. The proposed design instead asks why demand will change and
+whether that change tells us anything about price.
+•Evidence needs.Existing Indian studies are largely annual and econometric [1, 2]. Official
+monthly PPAC data [4] provide a larger sample and allow a systematic comparison of methods,
+provided the evaluation is designed properly.
+5.3 Expected Outcomes
+The project is expected to deliver the following (their content is not yet known):
+•a documented monthly dataset of petrol demand, price and drivers, recording the source, unit
+and treatment of every variable;
+•a demand formulation in which each variable is classed as observed, derived, estimated or
+forecast;
+•a comparison of demand-forecasting models against benchmarks, by horizon;
+•an ablation test of the value of forecast demand for price forecasting;
+•demand and price forecasts from the selected models, with stated assumptions; and
+•a statement of limitations, covering data availability and the administered nature of retail
+prices.
+6 Methodology
+This section describes the proposed method. All equations are proposed formulations, and none has
+been validated on project data.
+6.1 Overall Framework
+The framework consists of two forecasting stages linked by a demand forecast. Figure 1 shows the
+proposed pipeline.
+Three considerations favour this design over forecasting price from earlier prices alone. First, a
+demand stage has explanatory content: the roles of fleet, income, price and weather in the forecast
+can be inspected. Second, a demand model tied to the vehicle fleet can be revised when the fleet
+or technology changes. Third, the design allows a direct test of whether forecast demand carries
+information about price (hypothesis H3) rather than assuming that it does. If H3 is rejected, the
+demand stage still stands as an independent forecasting result, and the price stage reduces to a
+market-variable model. Retail price depends on crude-oil cost, exchange rate and taxation as well
+as demand; IndianOil explains its announced price changes in terms of international product prices
+and the exchange rate [6]. Demand is therefore treated as one candidate input to the price stage
+and not as its only determinant.
+6.2 Problem Definition and Notation
+Time is indexed in months. The forecast origin is montht, andh∈ {1,3,6,12}is the horizon in
+months.
+9
+
+--- Page 11 ---
+Monthly data: petrol demandD(t), priceP(t),
+fleet, economy, weather, calendar, crude oil, FX, tax
+Pre-processing and feature engineering
+(fitted fold by fold; inputs dated at or before origint)
+Stage 1: demand forecasting
+Specification A (direct):D(t+h) =f(features att)
+Specification B (hybrid):D(t+h) =
+Np(t+h)u(t+h), withulearned from drivers
+Forecast demand ˆD(t+h|t)
+(out-of-fold forecasts are used to train Stage 2)
+Stage 2: price forecasting
+P(t+h) =g
+(︁
+P(t), ˆD(t+h|t),crude,FX,tax, . . .)︁
+Rolling-origin evaluation→model selection
+on out-of-sample error→future forecasts
+Figure 1:Proposed demand-driven forecasting pipeline
+•D(t): all-India motor-spirit consumption in montht(thousand tonnes), from PPAC [4].
+•P(t): reference retail price of petrol (rupees per litre), taken as the monthly mean of the daily
+Delhi price [5].
+•X(t): vector of demand drivers (Section 6.3);Z(t): vector of price-stage variables (crude-oil
+price, exchange rate, taxation).
+The two forecasting tasks are
+Task 1: ˆD(t+h|t) =f h(︁D(t), D(t−1), . . . , X(t), X(t−1), . . .)︁,(1)
+Task 2: ˆP(t+h|t) =g h(︁P(t), P(t−1), . . . ,ˆD(t+h|t), Z(t), . . .)︁.(2)
+Only information dated at or beforetmay enter either task, with one exception: calendar variables
+such as working days and holidays, which are known ahead of time.
+6.3 Variables and Selection Criteria
+A variable is included only if (a) a physical or economic mechanism connects it to petrol demand,
+(b) the expected direction of its effect can be stated, (c) reliable history can realistically be obtained
+monthly or converted to monthly, and (d) its value is available at the forecast origin. Table 3 applies
+these criteria. The expected effects are working hypotheses to be examined in the data, not results.
+10
+
+--- Page 12 ---
+T able 3:Candidate variables and proposed roles
+Variable Expected
+effect on
+demand
+Mechanism Data feasibility Proposed role
+Petrol-vehicle
+stock (by class:
+two-wheeler, car,
+other)
+Strongly
+positive
+Fleet size sets
+potential
+consumption; enters
+Eq. (4) asNandS
+Vahan registrations by class
+and fuel; stock needs a
+deregistration (scrappage)
+assumption
+Core
+Distance travelled
+(VKT) / traffic
+Positive Multiplies the fleet in
+Eq. (4)
+No authoritative monthly
+national series identified;
+proxies such as FASTag
+transaction volumes are
+candidates, availability to be
+confirmed
+Optional proxy;
+otherwise carried
+implicitly byu(t)
+Fuel efficiency
+(FE)
+Negative Fewer litres per
+kilometre
+Annual or model-year data;
+slow-moving
+Calibration
+parameter or
+scenario, not a
+monthly regressor
+Petrol retail price Negative; size
+uncertain [1, 2]
+Higher price reduces
+use
+PPAC [5] Core (lagged)
+Income and
+activity: GDP,
+index of industrial
+production (IIP)
+Positive Higher activity raises
+mobility and
+commercial use
+GDP quarterly, IIP monthly
+(MoSPI)
+Core (IIP
+monthly; GDP as
+quarterly step)
+Population Positive More potential users Annual; slow-moving and
+collinear with fleet
+Optional;
+per-capita scaling
+only
+Urbanisation Ambiguous More vehicle use, but
+also more public
+transport
+Annual; slow-moving Optional
+Electric-vehicle
+share of
+registrations
+Negative Substitutes for petrol
+vehicles
+Vahan fuel category Core if history is
+long enough;
+otherwise scenario
+Hybrid-vehicle
+share
+Negative Lower litres per
+kilometre
+Vahan fuel category Optional
+Public-transport
+use
+Negative Substitutes for private
+travel
+No reliable monthly national
+series identified
+Excluded until
+data are available
+Rainfall,
+temperature
+Ambiguous,
+nonlinear
+Affect travel; monsoon
+affects farm income
+IMD; all-India aggregates Core
+Working days,
+weekends,
+holidays, month
+Ambiguous Change commuting
+and leisure travel
+Derived; known in advance Core
+Tourism and travel
+activity
+Positive Discretionary travel No consistent national
+monthly series identified
+Optional
+Road-network
+length
+Positive, slow Accessibility Annual (MoRTH) Optional; unlikely
+to help at
+monthly
+resolution
+Water availability None identified No direct physical
+pathway to petrol use
+— Excluded as a
+primary predictor
+Crude-oil price,
+exchange rate,
+taxes
+Price-stage
+variables
+Cost build-up of the
+retail price
+PPAC, RBI Core for Stage 2
+Treatment of water availability.Water availability is not used as a primary predictor. Unlike
+fleet size, distance travelled or price, it has no direct physical route to petrol combustion in road
+11
+
+--- Page 13 ---
+vehicles. An indirect chain (water→agricultural output→rural income→mobility) can be
+imagined, but neither supporting evidence nor a data source has been found. Monsoon rainfall may
+enter as an IMD weather variable, read as a weather and farm-income proxy rather than as water
+availability. Population is likewise not a stand-alone driver, since it changes slowly and is collinear
+with fleet size; it is used to normalise other variables.
+6.4 Data Sources and Temporal Resolution
+Table 4 lists the proposed sources. Entries marked with an asterisk describe expected characteristics
+of the source and are to be confirmed at download; the others were checked against the source or its
+documentation.
+T able 4:Proposed datasets
+Variable Source Expected
+frequency
+Coverage Units Observed or
+derived
+Petrol demand PPAC, consumption of
+petroleum products [4]
+Monthly All-India Thousand
+tonnes
+Observed (as
+reported by
+PPAC)
+Retail price PPAC, IOC retail
+selling price series [5]
+Daily since 16
+June 2017; by date
+of revision before
+that, for Delhi
+Delhi, Mumbai,
+Kolkata,
+Chennai
+Rupees per
+litre
+Observed;
+monthly mean
+derived
+Vehicle
+registrations by
+class and fuel
+Vahan / Parivahan
+(MoRTH)*
+Monthly
+aggregation
+All-India, state Vehicles Registrations
+observed;
+stock derived
+Road statistics MoRTH Road
+Transport Year Book*
+Annual All-India Various Observed
+GDP MoSPI* Quarterly All-India Rupees,
+constant
+prices
+Observed
+Industrial
+production
+MoSPI (IIP)* Monthly All-India Index Observed
+Exchange rate RBI* Daily / monthly — Rupees per
+US dollar
+Observed
+Crude-oil price PPAC, Indian basket* Daily / monthly International US dollars per
+barrel
+Observed
+Taxes and
+price build-up
+PPAC [5]* On each revision Metro cities Rupees per
+litre
+Observed;
+changes
+encoded
+Weather India Meteorological
+Department*
+Monthly,
+aggregated from
+daily or gridded
+data
+All-India
+aggregate
+mm, ◦C Derived
+Calendar National and gazetted
+holiday lists
+Daily to monthly All-India Days Derived
+EV share Vahan*, share of
+registrations
+Monthly All-India Percent Derived
+Temporal resolution.PPAC’s public consumption data are monthly, and no nationwide daily
+petrol-demand series was found [4]. The study is therefore designed at monthly resolution, with
+daily prices averaged into monthly means. Monthly consumption will not be split into artificial
+daily values and passed off as daily demand. Daily modelling would be justified only if daily sales
+data were obtained from OMCs or another reliable source, and it would then be a separate study.
+Whether such data can be obtained is a question for the supervisor (Section 8).
+12
+
+--- Page 14 ---
+Frequency mismatch and data vintage.Quarterly or annual drivers are held at their last
+published value (a step function), so no future information is used. Temporal disaggregation using
+a monthly indicator is reserved for sensitivity analysis. A variable enters the model only from its
+publication date. PPAC flags its most recent months as provisional, so the latest vintage will be
+used with a provisional flag, and sensitivity to later revisions will be examined.
+6.5 Pre-processing and Feature Engineering
+Units.Demand in thousand tonnes is converted to litres using the density of petrol:
+DL = DTMT ×10 6ρ ,(3)
+whereD L is in litres,D TMT in thousand tonnes andρin kg per litre. The value ofρwill be fixed
+from the OMC or BIS specification and treated as a constant, with sensitivity checked.
+Missing values.Step variables are carried forward; nothing is interpolated across a forecast origin;
+provisional values are flagged.
+Outliers.Unusual observations are investigated and kept when genuine (for example the COVID-19
+lockdown months), with indicator variables, because demand can move sharply in real events.
+Transformation and stationarity.Demand and price are modelled in logarithms to stabilise
+variance. Unit-root tests (ADF and KPSS) guide differencing for ARIMA-type models.
+Features.Lags of demand and price (1, 2, 3, 6 and 12 months), rolling means, year-on-year
+growth, cyclic month-of-year terms, working days, lagged price changes, lagged changes in crude
+price, exchange rate and tax, and structural indicators (COVID-19 period, tax-change months).
+Scaling.For neural networks,x ′ = (x−x min)/(xmax −x min), with the parameters computed on the
+training fold only.
+6.6 Physically Interpretable Demand Formulation (Proposed)
+Petrol demand is written as the fuel consumed by the petrol fleet:
+DL(t) =
+∑︂
+j
+N(j, t)S(j, t) VKT(j, t)
+FE(j, t) +e(t),(4)
+wherejindexes vehicle categories (two-wheelers, passenger cars, three-wheelers, light commercial
+vehicles),Nis the number of vehicles,Sthe share of vehicles in the category that run on petrol,
+VKTthe mean distance per vehicle per month (km),FEthe fuel efficiency (km per litre), ande(t)
+a residual covering non-road use, the gap between sales and consumption, and measurement error
+in the other terms. A dimensional check confirms the form: vehicles×(dimensionless)×(km per
+vehicle per month)/(km per litre) = litres per month. Equation (4) is an accounting identity
+for road-fuel use and not an established empirical law; its usefulness depends on how well each
+component can be measured. Table 5 classifies the components as the framework requires.
+Since VKT and FE are not observed monthly at the national level, the identity is used in a
+hybrid form. Define the effective petrol fleet and the implied intensity:
+Np(t) =
+∑︂
+j
+N(j, t)S(j, t), u(t) = DL(t)Np(t) ,(5)
+whereu(t)is the litres of petrol used per petrol vehicle per month. When Eq. (4) holds withe(t) = 0,
+u(t)equals the fleet-weighted mean ofVKT/FE. The intensity is then modelled as a function of the
+13
+
+--- Page 15 ---
+drivers:
+lnu(t+h) =g h
+(︁
+lnP(t),lnY(t), W(t), C(t),EV(t), . . .
+)︁
++ε,
+ˆD(t+h) = ˆNp(t+h) exp(︁ˆ︃lnu(t+h) )︁,(6)
+whereYis income or activity,Wweather,Ccalendar andEVthe electric-vehicle share, and a
+retransformation correction is applied when converting back from logarithms. Fleet size is forecast
+separately (Section 6.7). With a linearg, the coefficients oflnPandlnYcan be compared with
+the elasticities in [1, 2], bearing in mind that those studies use annual aggregate demand and not
+per-vehicle intensity. Two specifications are compared: A, direct forecasting of demand from drivers
+and lags; and B, the hybrid in Eq. (6).
+6.7 Forecasting the Explanatory Variables
+A multi-step demand forecast needs future values of the drivers, which are themselves unknown:
+historical drivers→forecast future drivers→forecast demand→forecast price
+Three strategies address this.
+(i)Direct multi-horizon forecasting:a separate model is trained for each horizonhusing
+only features available at the origin, so future driver values are not required.
+(ii)Driver forecasts:drivers are forecast with simple models (ARIMA or exponential smoothing;
+a saturating curve for EV share, used with caution), and the uncertainty is propagated by
+resampling.
+(iii)Known or planned values:calendar variables and scheduled policy changes are taken as
+known.
+Each model is evaluated twice: with actual future drivers (an oracle setting that isolates the error of
+the demand model) and with forecast drivers (the realistic setting). The difference between the two
+measures the cost of driver uncertainty. Long-range projections (for example to 2030) are reported
+as scenario-conditional and not as validated forecasts.
+6.8 Stage-1 Demand Models
+The model set is chosen to span linear, time-series, tree-based and sequence models, and no ranking
+is assumed beforehand. Hyper-parameters are tuned by forward-chaining validation inside each
+training window (Section 6.10).
+T able 6:Proposed demand models
+Model Principle Suitability Strengths Limitations Relationship
+captured
+Naïve and
+seasonal-naïve
+(benchmarks)
+ˆD(t+h) =D(t)or
+D(t+h−12)
+Minimum
+standard any
+model must beat
+No parameters;
+strong for
+seasonal series
+Ignores drivers Persistence,
+seasonality
+Multiple linear
+regression
+(ridge/lasso)
+D(t+h) =
+b0 + ∑︁i biXi(t) +e Baseline;interpretable
+coefficients
+Transparent;
+stable on small
+samples
+Linear; sensitive
+to collinearity
+Linear effects
+of drivers
+14
+
+--- Page 16 ---
+Model Principle Suitability Strengths Limitations Relationship
+captured
+ARIMA /
+SARIMAX [12]
+Autoregressive,
+differenced,
+moving-average model
+with seasonal and
+exogenous terms
+Strong monthly
+benchmark
+Standard, well
+understood
+Linear; order
+selection
+Temporal
+dependence,
+seasonality
+Decision tree Recursive partitioning
+of the feature space
+Shows threshold
+effects
+Interpretable High variance Nonlinear
+thresholds
+Random forest
+[13]
+Average of many
+decorrelated trees
+Handles
+nonlinearity and
+interactions with
+modest data
+Robust;
+variable
+importance
+Cannot
+extrapolate
+beyond the
+training range
+Nonlinear
+interactions
+Gradient
+boosting /
+XGBoost [14]
+Sequentially fitted
+trees with
+regularisation
+Strong on
+tabular data
+High accuracy
+potential
+Overfits small
+samples if
+untuned; cannot
+extrapolate trends
+Nonlinear
+interactions
+LSTM [15] Gated recurrent
+network with memory
+Sequence
+dependence
+Learns
+temporal
+patterns
+Data-hungry;
+seed-sensitive;
+hard to interpret
+Nonlinear
+dynamics
+Tree-based models cannot extrapolate a trend, so they will be applied to detrended or differenced
+targets (or to the intensityu(t)in Specification B) to avoid systematic error when demand climbs
+beyond the training range. The monthly sample is small (about 175 observations from 2011–12), so
+LSTM results will be averaged over several random seeds and reported with their spread.
+6.9 Stage-2 Price Model
+The retail-price stage forecasts the log change in price:
+lnP(t+h)−lnP(t) =g h
+(︁ ˆD(t+h|t), Z(t),lnP(t)−lnP(t−1), . . . )︁,(7)
+whereZholds the crude-oil price (in rupee terms), the exchange rate and tax variables. The left-
+hand side is dimensionless. Because OMCs set Indian retail prices, change them infrequently and
+respond to tax revisions, the series is step-like, and errors will also be reported separately for months
+in which the price changed. Five models are compared:
+B0No-change forecast, ˆP(t+h) =P(t).
+B1ARIMA onlnP.
+B2The Stage-2 model without forecast demand (market variables only).
+B3A demand-index baseline, which is a proposed empirical relationship and not an economic
+law:
+ˆP(t+1) =P(t)
+[︄
+1 +β D
+ˆD(t+1)−D(t)
+D(t)
+]︄
+,(8)
+withβ D estimated on training data. Settingβ D = 1gives the proportional form
+P(t) ˆD(t+1)/D(t), which is reported only as a reference.
+B4The Stage-2 model with forecast demand.
+Hypothesis H3 is tested by comparing B4 with B2 using the Diebold–Mariano test [18]. Two design
+rules guard against optimistic bias. First, Stage 2 is trained on out-of-fold demand forecasts and not
+on in-sample fitted values, because the price model must learn from demand forecasts of realistic
+15
+
+--- Page 17 ---
+accuracy. Second, the demand model uses only lagged price and Stage 2 uses demand forecasts
+issued att, so no circularity arises between price and demand.
+6.10 Validation and Leakage Control
+Random shuffling is not used, since it allows a model to train on observations later than the ones it
+is tested on. Evaluation follows an expanding-window, rolling-origin scheme (Figure 2).
+Origin 1 train gap test
+Origin 2 train gap test
+Origin 3 train gap test
+...
+origins advance one month at a time;
+the final 24 months form the untouched test period
+Figure 2:Rolling-origin evaluation (expanding window)
+•The initial training window is at least 84 months; the origin moves forward one month at a
+time; forecasts are made ath= 1, 3, 6 and 12 months [17].
+•The last 24 months are set aside as a test period and are never used for tuning, feature selection
+or model choice.
+•Hyper-parameters are tuned by forward-chaining validation inside the training window only,
+with a gap between training and validation equal to the longest lag, so lagged features cannot
+straddle the boundary.
+•Scalers, imputation and feature selection are fitted inside each training fold only.
+•Each variable is used only from its publication date (data vintage), and calendar variables are
+the only inputs dated after the origin.
+•Structural breaks (the 2010 deregulation [2] and the COVID-19 period) are handled through
+sample choice, indicator variables and a sensitivity analysis with and without those months,
+in line with the evidence in [11].
+•Models are selected on out-of-sample error, not training accuracy, and differences between
+models are tested with the Diebold–Mariano test [18].
+16
+
+--- Page 18 ---
+6.11 Error Metrics
+Lety i be the observed value,ˆyi the forecast andnthe number of forecasts. Then
+MAE = 1n n∑︂i=1|yi −ˆyi|,(9)
+RMSE =
+⌜⃓⃓⎷ 1
+n
+n∑︂
+i=1
+(yi −ˆyi)2,(10)
+MAPE = 100n n∑︂i=1 ⃓⃓⃓⃓ yi −ˆyiyi ⃓⃓⃓⃓ ,(11)
+R2 = 1−
+∑︁
+i(yi −ˆyi)2∑︁
+i(yi −¯y)2 ,(12)
+MASE = MAE
+1
+T−m
+T∑︂
+t=m+1
+|yt −y t−m|
+, m= 12.(13)
+MAE is the average error in the units of the variable and is robust to large errors. RMSE penalises
+large errors more heavily and matters when big misses are costly. MAPE states error as a percentage
+and permits comparison across series, but it is unreliable when values are near zero [16].R2 gives
+the share of variance explained, yet for trending series it can be high even for a poor forecast, so it
+is reported together with the skill score1−RMSEmodel/RMSEseasonal-naïve. MASE scales the error
+by that of the seasonal-naïve forecast, so values below 1 mean the model beats that benchmark [16].
+MASE and the skill score are additions to the four required metrics.
+6.12 Tools
+The proposed tools are Python (pandas and NumPy for data handling; statsmodels for
+ARIMA/SARIMAX and statistical tests; scikit-learn for regression and random forest; XG-
+Boost [14]; PyTorch or Keras for the LSTM; matplotlib for figures). Library versions, random seeds
+and data vintages will be recorded so that results can be reproduced.
+6.13 Step-by-Step Approach and Justification
+Monthly resolution follows from what is actually published [4]. Benchmarks are included because a
+model that cannot beat a seasonal-naïve forecast has no practical value. Linear, time-series, tree-
+based and sequence models are all included because the literature does not show which family suits
+national petrol demand (Section 4.5). The hybrid specification is included because it is the route by
+which the model can be read in physical terms and set against econometric elasticities.
+7 Results & Discussion
+Noexperimentalresultshavebeenobtainedatthisstage, andnoneisreported. Thissectiondescribes
+the state of the work, the analyses that will fill it and the tables in which results will be recorded.
+All table cells below are placeholders; entries markedTBC(to be calculated) must be filled only
+with values produced by the project’s own implementation.
+17
+
+--- Page 19 ---
+7.1 Status of the Work
+7.2 Planned Analyses
+•Exploratory data analysis.Time plots of petrol demand and price with seasonal decom-
+position; scatter plots of demand against fleet, income, price and EV share; identification of
+structural breaks (deregulation, COVID-19 period, tax revisions).
+•Correlation analysis.A correlation matrix ofCorr(X i, D). Because demand and several
+drivers trend, correlations will be computed on log differences and as lagged cross-correlations,
+to avoid reporting spurious links produced by shared trends.
+•Stage-1 model performance.Table 10, by horizon and by specification (A and B), against
+the benchmarks.
+•Actual versus predicted demand.Plots over the test period with forecast intervals.
+•Residual analysis.Autocorrelation function, Ljung–Box test, heteroscedasticity and nor-
+mality checks, and inspection of residuals in the COVID-19 months.
+•Model comparison.Diebold–Mariano tests [18] and comparison across horizons, with the
+oracle and forecast-driver settings reported separately (Section 6.7).
+•Feature importance.Permutation importance on held-out folds for tree-based models
+(impurity-based importance is biased towards high-cardinality features), with SHAP values
+as an optional complement. For Specification B, the coefficients of the linear intensity model
+will be compared with the elasticities in [1, 2].
+•Stage-2 price results.Table 11, including the ablation (B2 versus B4) and the error in
+months when the price changed; actual versus predicted price plots.
+•Sensitivity analysis.Sample start date; treatment of the COVID-19 months; the deregis-
+tration assumption in the fleet stock; the density used for unit conversion; the coefficientβD
+in Eq. (8); and driver scenarios for forecasts.
+Table 12.Forecasts of demand and price under stated driver scenarios will be produced after model
+selection; they are scenario-conditional and not validated forecasts.
+7.3 Basis of the Discussion
+Once results exist, the discussion will address, in this order: whether the models beat the seasonal-
+naïve and ARIMA benchmarks out of sample (H1); whether the hybrid specification loses accuracy
+relative to the direct one (H2); whether forecast demand improves price forecasts (H3); how the
+estimated intensity responses compare in sign and size with the elasticities in [1, 2]; and how perfor-
+mance varies across horizons and around structural breaks. Negative findings, including any rejection
+of H3, will be reported as findings. No ranking of models will be stated before the evaluation is
+complete.
+7.4 Planned Figures and Tables
+Figures:(1) overall pipeline (Figure 1, included); (2) rolling-origin scheme (Figure 2, included); (3)
+historical petrol demand; (4) historical petrol price; (5) correlation heatmap; (6) feature importance;
+(7) actual versus predicted demand; (8) actual versus predicted price; (9) model comparison by
+horizon; (10) residual diagnostics.
+18
+
+--- Page 20 ---
+Tables:literaturecomparison(Table2, included); variablesandexpectedeffects(Table3, included);
+dataset description (Table 4, included); hyper-parameters (Table 9); demand-model performance
+(Table 10); price-model performance (Table 11); future forecasts (Table 12).
+8 Future Work / Plan
+8.1 Work Plan
+Durations are to be agreed with the supervisor against the project calendar.
+T able 13:Proposed work plan
+Phase Tasks Deliverable Decision gate
+1. Data Download PPAC demand and price
+series; obtain Vahan, MoSPI, RBI
+and IMD data; build the fleet stock;
+document sources, units and vintages
+Documented monthly
+dataset
+Confirm monthly resolution
+with the supervisor; decide
+whether to request daily
+sales data from OMCs
+2. Exploration
+and benchmarks
+Exploratory analysis; seasonal-naïve,
+regression and ARIMA benchmarks
+Baseline results; EDA
+figures
+Fix sample window and
+COVID-19 treatment
+3. Stage-1
+modelling
+Specifications A and B; tree-based
+models and LSTM; driver forecasts;
+tuning by forward-chaining
+Demand-model
+comparison (Table 10)
+Select demand models on
+out-of-sample error
+4. Stage-2
+modelling
+Price models B0–B4; out-of-fold
+demand inputs; Diebold–Mariano
+tests
+Price-model
+comparison (Table 11)
+Outcome of H3
+5. Forecasts and
+sensitivity
+Scenario forecasts; sensitivity
+analyses
+Table 12; sensitivity
+results
+—
+6. Reporting Final report and, if warranted, a
+research paper
+Final report —
+8.2 Risks and Mitigation
+T able 14:Principal risks
+Risk Mitigation
+No monthly national VKT series Carry distance and efficiency in the implied intensityu(t);
+test proxies as optional features
+Small sample for machine-learning and
+LSTM models
+Regularisation; simple models kept as competitors;
+multiple seeds; direct comparison with benchmarks
+Structural breaks (deregulation,
+COVID-19, tax changes)
+Sample choice, indicator variables, sensitivity analysis
+Administered retail prices may not
+respond to demand
+Ablation test of H3; report negative results; keep the
+market-variable model as the Stage-2 core
+Provisional or revised data Record data vintage; flag provisional months; test
+sensitivity
+Over-fitting to the test period Reserve the final 24 months; no tuning or selection on it
+8.3 Possible Extensions
+Possible extensions beyond the present scope are news-based features, following [9]; volatility models
+for price, following [8]; decomposition-based hybrids, following [7]; a state-level panel; and daily-
+resolution modelling should daily data become available.
+19
+
+--- Page 21 ---
+9 Conclusion
+9.1 Summary of Achievements
+At the mid-semester stage the project has:
+•reformulated the forecasting problem around petrol, with demand as the first target and retail
+price as the second;
+•reviewed the relevant literature in six groups, with bibliographic details verified for the cited
+sources, and identified four research gaps;
+•built a variable framework in which each candidate variable has a stated mechanism, expected
+direction, data feasibility and role, and in which water availability is excluded as a primary
+predictor;
+•audited the official data sources and established that the public petrol-consumption series is
+monthly, which fixes the study at monthly resolution; and
+•specified a physically interpretable demand identity and a hybrid model derived from it, a
+procedure for obtaining future driver values, a price stage with an ablation design, and a
+leakage-controlled rolling-origin validation scheme.
+No modelling results have been obtained, and none is claimed.
+9.2 Final Thoughts
+The worth of the proposed framework will be settled by out-of-sample evidence. The demand stage
+can yield a useful result even if the price stage gains nothing from forecast demand, since Indian
+retail prices are set administratively and follow crude-oil cost, exchange rate and taxation. Rejecting
+H3 would itself be informative, as it would indicate that demand forecasts are more valuable for
+supply planning than for price prediction. The remaining work is to assemble the data, carry out
+the planned evaluation and report the outcome as it stands.
+References
+[1] P. Agrawal, “India’s petroleum demand: estimations and projections,”Applied Economics, vol. 47,
+no. 12, pp. 1199–1212, 2015.
+[2] K. Kanjilal and S. Ghosh, “Revisiting income and price elasticity of gasoline demand in India: New
+evidence from cointegration tests,”Empirical Economics, vol. 55, no. 4, 2018, doi: 10.1007/s00181-017-
+1334-2.
+[3] NITI Aayog,Scenarios Towards Viksit Bharat and Net Zero — Sectoral Insights: Transport (Vol. 3).
+New Delhi, India: Government of India, 2026. [Online]. Available:https://www.niti.gov.in/index.
+php/node/2169
+[4] Petroleum Planning & Analysis Cell (PPAC), Ministry of Petroleum and Natural Gas, Government of
+India, “Consumption of petroleum products (monthly, all-India).” [Online]. Available:https://ppac.
+gov.in. Compiled series:https://dataful.in/datasets/303(accessed Oct. 8, 2026).
+[5] PPAC, Ministry of Petroleum and Natural Gas, Government of India, “Retail selling price of
+petrol and diesel,” including “RSP of petrol and diesel at Delhi up to 15.6.2017.” [Online]. Avail-
+able:https://ppac.gov.in/retail-selling-price-rsp-of-petrol-diesel-and-domestic-lpg/
+rsp-of-petrol-and-diesel-at-delhi-up-to-15-6-2017. Daily metro series (IOC), compiled:
+https://dataful.in/datasets/329(accessed Oct. 8, 2026).
+20
+
+--- Page 22 ---
+[6] Indian Oil Corporation Ltd., “Petrol & diesel price revision,” press release, New Delhi, India, Jun. 15,
+2017. [Online]. Available:https://iocl.com/NewsDetails/44706
+[7] L. Jovanovicet al., “Multi-step crude oil price prediction based on LSTM approach tuned by salp
+swarm algorithm with disputation operator,”Sustainability, vol. 14, no. 21, Art. no. 14616, 2022, doi:
+10.3390/su142114616.
+[8] D. N. Shah and M. Thaker, “Forecasting Indian crude oil price using hybrid ARIMA-GARCH model,”
+Int. J. Eng. Res. Technol. (IJERT), vol. 12, no. 11, Nov. 2023, Art. no. IJERTV12IS110090.
+[9] R. Guan, A. Wang, Y. Liang, J. Fu, and X. Han, “International natural gas price trends predic-
+tion with historical prices and related news,”Energies, vol. 15, no. 10, Art. no. 3573, 2022, doi:
+10.3390/en15103573.
+[10] A. M. Sharma, S. Baby, and V. Raghu, “Forecasting high speed diesel demand in India with econometric
+and machine learning methods,”Int. J. Energy Econ. Policy, vol. 14, no. 1, pp. 496–506, Jan. 2024.
+[11] Z. Li, B. Zhou, and D. A. Hensher, “Forecasting automobile gasoline demand in Australia using machine
+learning-based regression,”Energy, vol. 239, Art. no. 122312, Jan. 2022.
+[12] G. E. P. Box, G. M. Jenkins, G. C. Reinsel, and G. M. Ljung,Time Series Analysis: Forecasting and
+Control, 5th ed. Hoboken, NJ, USA: Wiley, 2015.
+[13] L. Breiman, “Random forests,”Machine Learning, vol. 45, no. 1, pp. 5–32, 2001.
+[14] T. Chen and C. Guestrin, “XGBoost: A scalable tree boosting system,” inProc. 22nd ACM SIGKDD
+Int. Conf. Knowledge Discovery and Data Mining, 2016, pp. 785–794.
+[15] S. Hochreiter and J. Schmidhuber, “Long short-term memory,”Neural Computation, vol. 9, no. 8,
+pp. 1735–1780, 1997.
+[16] R. J. Hyndman and A. B. Koehler, “Another look at measures of forecast accuracy,”Int. J. Forecasting,
+vol. 22, no. 4, pp. 679–688, 2006.
+[17] C. Bergmeir and J. M. Benítez, “On the use of cross-validation for time series predictor evaluation,”
+Information Sciences, vol. 191, pp. 192–213, 2012.
+[18] F. X. Diebold and R. S. Mariano, “Comparing predictive accuracy,”J. Business & Economic Statistics,
+vol. 13, no. 3, pp. 253–263, 1995.
+21
+
+--- Page 23 ---
+T able 2:Comparison of the principal reviewed studies
+Study Target and data Method Main finding Limitation relative
+to this project
+Agrawal [1] Crude oil, diesel,
+petrol demand;
+India; annual
+ARDL, ECM; scenario
+projections to 2025
+Demand linked to
+GDP and price; petrol
+demand growth of
+about 6.8% a year
+projected
+Annual,
+scenario-based; no ML
+or fleet variables
+Kanjilal &
+Ghosh [2]
+Gasoline demand;
+India; 1971–72 to
+2012–13
+Johansen–Juselius,
+ARDL bounds,
+regime-shift tests
+Demand, real price
+and real GDP
+cointegrated; high
+long-run elasticities
+Annual, small sample;
+price regulated for
+most of the period
+Li et al. [11] Automobile gasoline
+demand; Australia
+ML regression in an
+autoregressive and
+structural model
+Training window
+matters; errors linked
+to structural change
+Not India; no price
+stage
+Sharma et al.
+[10]
+HSD demand; India;
+monthly 1991–2022
+MLP and ELM vs.
+ARIMA and
+exponential
+smoothing
+MLP best of the
+compared methods
+Diesel; no price stage
+Jovanovic et al.
+[7]
+WTI crude price;
+daily 1986–2022
+LSTM tuned by
+modified SSA, with
+and without VMD
+Hybrid beat the
+compared tuned
+LSTMs
+Price history only;
+crude, not retail
+Shah & Thaker
+[8]
+Indian crude price;
+monthly 2000–2023
+Hybrid
+ARIMA–GARCH
+Hybrid judged most
+suitable
+Univariate; crude, not
+retail
+Guan et al. [9] Natural-gas price
+trend
+BERT + BiLSTM on
+news and price
+Joint use of text and
+price history
+Other commodity;
+direction, not level
+T able 5:Status of the components of Equation (4)
+Component Unit Status Basis
+N(j, t)vehicles Derived Registrations less estimated deregistrations;
+assumption to be documented and tested
+S(j, t)fraction Derived Fuel category in Vahan registrations
+VKT(j, t)km per vehicle per
+month
+Estimated No direct national series; literature values or
+calibration
+FE(j, t)km per litre Estimated Annual values from literature or regulation; scenario
+input
+e(t)litres per month Residual Difference between PPAC demand and the
+fleet-based estimate
+DL(t)litres per month Observed PPAC demand, converted from thousand tonnes
+T able 7:Proposed procedure
+Step Action Justification
+1 Assemble the monthly dataset (Table 4) and
+document each variable
+Reproducibility; exposes availability
+problems early
+2 Pre-process and engineer features, fold by fold Prevents data leakage
+3 Compute fleet-based quantities (Eqs. (4)–(5)) Physical interpretation of demand
+4 Fit Stage-1 models (Specifications A and B) with
+benchmarks
+Tests H1 and H2 without assuming a winner
+5 Obtain out-of-fold demand forecasts Gives Stage 2 realistic inputs
+6 Fit Stage-2 models B0–B4 Tests H3 by ablation
+7 Evaluate by rolling-origin validation and
+Diebold–Mariano tests
+Model choice on out-of-sample error
+8 Select models and produce forecasts under stated
+driver scenarios
+Delivers O7 with stated limits
+22
+
+--- Page 24 ---
+T able 8:Status of project components
+Component Status Section
+Reformulation of the problem as
+demand, then price
+Completed (this report) 3, 5
+Literature review and gap analysis Completed for the sources cited; details of P1–P3
+and a systematic database search outstanding
+4
+Variable framework Completed (proposed) 6.3
+Data-source audit and choice of
+monthly resolution
+Completed for the PPAC series; other sources to
+be confirmed at download
+6.4
+Demand formulation and model
+design
+Completed (proposed) 6.6–6.9
+Validation design Completed (proposed) 6.10
+Data assembly and exploratory
+analysis
+Planned 7.2
+Model training and evaluation Planned 7.2
+Forecasts Planned 8
+T able 9:Model hyper-parameters (search ranges to be fixed; selected values to be reported)
+Model Hyper-parameters tuned Selected values
+Ridge / lasso regression Regularisation strengthTBC
+ARIMA / SARIMAX Orders(p, d, q)(P, D, Q)and exogenous termsTBC
+Decision tree Maximum depth, minimum leaf sizeTBC
+Random forest Number of trees, maximum depth, features per splitTBC
+XGBoost Learning rate, tree depth, number of rounds,
+regularisation
+TBC
+LSTM Window length, units, layers, dropout, learning rate,
+epochs
+TBC
+T able 10:Stage-1 demand-model performance on the test period (to be reported forh= 1,3,6,12and for
+Specifications A and B)
+Model MAE RMSE MAPE MASER 2
+Seasonal-naïveTBC TBC TBC TBC TBC
+Multiple linear regressionTBC TBC TBC TBC TBC
+ARIMA / SARIMAXTBC TBC TBC TBC TBC
+Decision treeTBC TBC TBC TBC TBC
+Random forestTBC TBC TBC TBC TBC
+XGBoostTBC TBC TBC TBC TBC
+LSTMTBC TBC TBC TBC TBC
+T able 11:Stage-2 price-model performance on the test period (to be reported for each horizon)
+Model MAE RMSE MAPE MAE in months with a price change
+B0 No-changeTBC TBC TBC TBC
+B1 ARIMA onlnPTBC TBC TBC TBC
+B2 Market variables onlyTBC TBC TBC TBC
+B3 Demand-index baselineTBC TBC TBC TBC
+B4 Market variables and forecast demandTBC TBC TBC TBC
+23

@@ -1,0 +1,13 @@
+hypothesis,horizon,model,mae,comparison,dm_p_values,supported
+H1 exogenous drivers beat seasonal-naive and ARIMA,1,lstm,91.2714539592539,seasonal_naive MAE 224.9; sarima MAE 113.6,vs seasonal_naive: p=0.000; vs sarima: p=0.165,True
+H2 hybrid comparable to best direct ML (within 10% MAE),1,hybrid_forecast_fleet,84.04071153194478,dev-selected Spec-A lstm MAE 91.3,vs lstm: p=0.748,True
+H1 exogenous drivers beat seasonal-naive and ARIMA,3,lstm,100.35803014178612,seasonal_naive MAE 224.9; sarima MAE 131.1,vs seasonal_naive: p=0.000; vs sarima: p=0.072,True
+H2 hybrid comparable to best direct ML (within 10% MAE),3,hybrid_forecast_fleet,85.47351859926052,dev-selected Spec-A lstm MAE 100.4,vs lstm: p=0.172,True
+H1 exogenous drivers beat seasonal-naive and ARIMA,6,lstm,76.1979173145122,seasonal_naive MAE 224.9; sarima MAE 148.7,vs seasonal_naive: p=0.000; vs sarima: p=0.014,True
+H2 hybrid comparable to best direct ML (within 10% MAE),6,hybrid_forecast_fleet,87.76273116428769,dev-selected Spec-A lstm MAE 76.2,vs lstm: p=0.361,False
+H1 exogenous drivers beat seasonal-naive and ARIMA,12,lstm,116.15083490047566,seasonal_naive MAE 449.4; sarima MAE 203.3,vs seasonal_naive: p=0.000; vs sarima: p=0.123,True
+H2 hybrid comparable to best direct ML (within 10% MAE),12,hybrid_forecast_fleet,110.6656035556415,dev-selected Spec-A lstm MAE 116.2,vs lstm: p=0.932,True
+H3 forecast demand lowers price error (B4 vs B2),1,B4_market_plus_demand,0.31558517039133055,B2 MAE 0.431 on the same 24 months,p=0.646,False
+H3 forecast demand lowers price error (B4 vs B2),3,B4_market_plus_demand,1.4980420903027394,B2 MAE 1.113 on the same 24 months,p=0.269,False
+H3 forecast demand lowers price error (B4 vs B2),6,B4_market_plus_demand,2.516613293820326,B2 MAE 2.184 on the same 24 months,p=0.354,False
+H3 forecast demand lowers price error (B4 vs B2),12,B4_market_plus_demand,2.344041745730554,B2 MAE 3.076 on the same 17 months,p=0.512,False

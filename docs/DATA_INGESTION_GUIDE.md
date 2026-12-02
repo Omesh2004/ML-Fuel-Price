@@ -39,25 +39,18 @@ python run.py
 python -m pytest -q
 ```
 
-The run manifest records coverage and stage readiness. Direct demand and price metrics can be generated with the complete targets; hybrid demand remains unavailable until a verified active petrol-fleet history is supplied.
+The run manifest records coverage and stage readiness. All stages, including the hybrid demand model, run; the hybrid uses the synthetic fleet estimate.
 
-## Build the weekly dataset
-
-The canonical model master remains monthly. To produce a separate Monday-Sunday weekly table, run:
+## Build the explanatory-variable (driver) patches
 
 ```powershell
-python scripts/build_weekly_dataset.py
+python scripts/ingest_market_history.py   # RBI USD/INR and PPAC petrol FOB (official sources)
+python scripts/build_driver_data.py       # FRED/OECD/IMD/calendar + labelled synthetic estimates
 ```
 
-This writes `data/processed/weekly_master.csv` without changing the monthly master or existing model frequency. Weekly Delhi prices are means of the daily PPAC values; pre-June-2017 values are reconstructed from official effective-date revision events. Weekly demand is **estimated**, not observed weekly demand: each PPAC monthly total is distributed uniformly over its calendar days, then summed into weeks. Weeks crossing month boundaries combine the proportional daily allocations from each month. The CSV includes coverage-day counts and status/method columns; partial edge weeks are identifiable, and demand is blank beyond the latest month with reported demand. The 2026-04 through 2026-10 demand inputs remain provisional.
+`build_driver_data.py` writes `data/updates/external_observed_drivers_monthly.csv` (observed or derived values) and `data/updates/synthetic_drivers_monthly.csv` (synthetic best estimates, status prefix `SYNTHETIC_`). Both only fill months where the master is missing a value, so they never overwrite an official observation. The FRED and OECD source files are archived in `data/raw/market/`. See `docs/DATA_READINESS.md` for what is synthetic and how to interpret it.
 
-To train and evaluate weekly models on a chronological fixed-origin holdout (last 20% by default), run:
-
-```powershell
-python scripts/train_test_weekly.py
-```
-
-Metrics and test forecasts are saved to `results/weekly/weekly_model_metrics.csv` and `results/weekly/weekly_test_forecasts.csv`. The evaluation compares ridge, random forest and histogram gradient boosting with last-week and 52-week seasonal-naive baselines. Forecasts are recursive across the holdout, so test-period targets are not fed back into later predictions. Demand metrics are only agreement scores against the monthly-to-weekly allocation estimates; they are not validation of true weekly fuel demand. Price metrics use complete weeks of daily-price averages.
+The study stays at monthly resolution (report Section 6.4). Monthly demand is not split into artificial daily or weekly values.
 
 ## Interpretation limits
 
@@ -65,5 +58,5 @@ Metrics and test forecasts are saved to `results/weekly/weekly_model_metrics.csv
 2. The historical workbook is a current revision. Without historical vintages and observation-specific publication dates, rolling-origin scores are retrospective diagnostics, not a fully point-in-time backtest.
 3. April–October 2026 demand values are provisional. Keep their source status visible and avoid presenting them as finalized data.
 4. The retail-price target is Delhi IOC Petrol, not a national or metro-weighted price. Daily arithmetic means give every calendar day equal weight.
-5. Existing explanatory-variable gaps remain. Crude is not a substitute for refined petrol FOB; current tax snapshots are not tax histories; total vehicle registrations are not an active petrol fleet.
-6. The optional `scripts/ingest_ppac_sources.py` still supports Dataful-format CSVs, but the canonical patches in this project are built from the archived PPAC sources above.
+5. Crude is not a substitute for refined petrol FOB; the FOB gap fill is a regression estimate. Total vehicle registrations are not an active petrol fleet; the fleet is a synthetic perpetual-inventory estimate.
+6. Explanatory variables marked `SYNTHETIC_` are estimates; replace them with official series when available.

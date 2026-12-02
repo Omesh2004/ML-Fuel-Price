@@ -1,38 +1,62 @@
+"""Serve the forecast page and an API backed by the latest completed pipeline run.
+
+GET /api/predict?fuel=petrol&horizon=1|3|6|12 returns the Stage-1 demand and
+Stage-2 Delhi price forecasts (with 80% empirical intervals) that run.py
+produced with the development-selected models.
+"""
 from __future__ import annotations
 
 import argparse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import math
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
 import yaml
 
-from src.data import load_monthly_master
-from src.price_stage import forecast_future_price
-
-
 PROJECT_ROOT = Path(__file__).resolve().parent
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
 CONFIG_PATH = PROJECT_ROOT / "configs" / "config.yaml"
 
 
-def load_runtime() -> tuple[pd.DataFrame, dict]:
-    with CONFIG_PATH.open("r", encoding="utf-8") as handle:
-        config = yaml.safe_load(handle)
-    if not isinstance(config, dict):
-        raise ValueError(f"Configuration must be a mapping: {CONFIG_PATH}")
-
-    data_path = PROJECT_ROOT / str(config.get("data_path", "data/processed/monthly_master.csv"))
-    if not data_path.is_file():
-        raise FileNotFoundError(
-            f"Prepared data not found: {data_path}. Run `python prepare_data.py` first."
-        )
-    return load_monthly_master(data_path), config
+def latest_completed_run(runs_dir: Path) -> Path:
+    for run in sorted((p for p in runs_dir.glob("*") if p.is_dir()), reverse=True):
+        manifest = run / "run_manifest.json"
+        if manifest.is_file() and (run / "future_forecasts.csv").is_file():
+            if json.loads(manifest.read_text(encoding="utf-8")).get("status") == "COMPLETED":
+                return run
+    raise FileNotFoundError(f"No completed run with future forecasts in {runs_dir}. Run `python run.py` first.")
 
 
-def make_handler(data: pd.DataFrame, config: dict) -> type[SimpleHTTPRequestHandler]:
+def load_forecasts() -> tuple[pd.DataFrame, str]:
+    config = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
+    run = latest_completed_run(PROJECT_ROOT / config.get("output_dir", "artifacts") / "runs")
+    return pd.read_csv(run / "future_forecasts.csv"), run.name
+
+
+def _clean(value):
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
+def forecast_payload(forecasts: pd.DataFrame, run_id: str, horizon: int) -> dict:
+    rows = forecasts[forecasts["horizon"] == horizon]
+    if rows.empty:
+        raise ValueError(f"horizon must be one of {sorted(forecasts['horizon'].unique().tolist())} months.")
+    out = {"run_id": run_id, "horizon_months": horizon, "fuel": "petrol"}
+    for _, row in rows.iterrows():
+        out[row["stage"]] = {k: _clean(row[k].item() if hasattr(row[k], "item") else row[k]) for k in
+                             ("origin_month", "target_month", "model", "unit", "forecast", "lower_80",
+                              "upper_80", "latest_observed_value")}
+    out["price"]["location"] = "Delhi"
+    out["demand"]["location"] = "All-India"
+    return out
+
+
+def make_handler(forecasts: pd.DataFrame, run_id: str) -> type[SimpleHTTPRequestHandler]:
     class ForecastHandler(SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(FRONTEND_DIR), **kwargs)
@@ -42,35 +66,15 @@ def make_handler(data: pd.DataFrame, config: dict) -> type[SimpleHTTPRequestHand
             if request.path != "/api/predict":
                 super().do_GET()
                 return
-
             params = parse_qs(request.query)
-            fuel = params.get("fuel", ["petrol"])[0].strip().lower()
-            if fuel != "petrol":
-                self._send_json(422, {
-                    "error": "Only Delhi petrol is currently supported; a diesel price model is not available."
-                })
+            if params.get("fuel", ["petrol"])[0].strip().lower() != "petrol":
+                self._send_json(422, {"error": "Only petrol is modelled in this project."})
                 return
-
             try:
                 horizon = int(params.get("horizon", ["1"])[0])
-            except ValueError:
-                self._send_json(400, {"error": "horizon must be 1, 3, 6, or 12 months."})
-                return
-
-            try:
-                result = forecast_future_price(
-                    data,
-                    horizon=horizon,
-                    initial_train_rows=int(config.get("stage2_min_train_rows", 48)),
-                    release_lags_months=config.get("release_lags_months", {}),
-                    price_target_release_lag_months=int(
-                        config.get("retail_price_target_release_lag_months", 0)
-                    ),
-                )
+                self._send_json(200, forecast_payload(forecasts, run_id, horizon))
             except ValueError as exc:
-                self._send_json(422, {"error": str(exc)})
-                return
-            self._send_json(200, result)
+                self._send_json(400, {"error": str(exc)})
 
         def _send_json(self, status: int, payload: dict) -> None:
             body = json.dumps(payload).encode("utf-8")
@@ -85,14 +89,13 @@ def make_handler(data: pd.DataFrame, config: dict) -> type[SimpleHTTPRequestHand
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Serve the petrol price forecast page.")
+    parser = argparse.ArgumentParser(description="Serve the petrol demand and price forecast page.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
-
-    data, config = load_runtime()
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(data, config))
-    print(f"Open http://{args.host}:{args.port} in your browser.")
+    forecasts, run_id = load_forecasts()
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(forecasts, run_id))
+    print(f"Serving forecasts from run {run_id}. Open http://{args.host}:{args.port} in your browser.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

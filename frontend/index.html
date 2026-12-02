@@ -107,9 +107,9 @@
 </head>
 <body>
   <main>
-    <p class="eyebrow">Monthly forecast · Delhi</p>
-    <h1>Fuel price forecast</h1>
-    <p class="intro">Choose a supported fuel and forecast horizon to get an estimate from the project’s price model.</p>
+    <p class="eyebrow">Monthly forecast · demand → price</p>
+    <h1>Petrol demand &amp; price forecast</h1>
+    <p class="intro">Choose a horizon to see the project's selected demand and Delhi price forecasts.</p>
 
     <form id="forecast-form">
       <label for="fuel">
@@ -136,13 +136,18 @@
     <p id="message" class="message" role="status" aria-live="polite"></p>
 
     <section id="result" class="result" aria-live="polite" hidden>
-      <p id="result-label" class="result-label"></p>
+      <p id="price-label" class="result-label"></p>
       <p id="price" class="price"></p>
-      <p id="result-detail" class="result-detail"></p>
-      <p id="model" class="model"></p>
+      <p id="price-detail" class="result-detail"></p>
+      <p id="price-model" class="model"></p>
+      <hr>
+      <p id="demand-label" class="result-label"></p>
+      <p id="demand" class="price"></p>
+      <p id="demand-detail" class="result-detail"></p>
+      <p id="demand-model" class="model"></p>
     </section>
 
-    <p class="note">Estimates are monthly Delhi petrol prices in INR/litre, not daily pump prices. Diesel is unavailable because the project has no trained diesel-price model. Forecasts are exploratory and use the latest complete month in the dataset.</p>
+    <p class="note">Stage 1 forecasts all-India monthly petrol (motor spirit) demand; Stage 2 forecasts the monthly mean Delhi petrol price. Models were selected on a development window and tested on the last 24 months. Ranges are 80% empirical intervals from past forecast errors. Some explanatory variables are labelled synthetic estimates; see the project README.</p>
   </main>
 
   <script>
@@ -169,19 +174,22 @@
           throw new Error(data.error || "The forecast request failed.");
         }
 
-        document.querySelector("#result-label").textContent =
-          `${data.location} ${data.fuel} · forecast for ${data.target_month}`;
-        document.querySelector("#price").textContent =
-          new Intl.NumberFormat("en-IN", {
-            style: "currency",
-            currency: data.currency,
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-          }).format(data.predicted_price_inr_litre);
-        document.querySelector("#result-detail").textContent =
-          `Estimated monthly price per litre · latest observation: ${data.last_observed_month}`;
-        document.querySelector("#model").textContent =
-          `Model: ${data.model} — ${data.model_description}`;
+        const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR",
+          minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const tmt = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
+        const range = (s, fmt) => (s.lower_80 == null || s.upper_80 == null)
+          ? "interval unavailable" : `80% range ${fmt.format(s.lower_80)} – ${fmt.format(s.upper_80)}`;
+        const p = data.price, d = data.demand;
+        document.querySelector("#price-label").textContent = `Delhi petrol price · ${p.target_month}`;
+        document.querySelector("#price").textContent = inr.format(p.forecast);
+        document.querySelector("#price-detail").textContent =
+          `per litre (monthly mean) · ${range(p, inr)} · latest ${p.origin_month}: ${inr.format(p.latest_observed_value)}`;
+        document.querySelector("#price-model").textContent = `Model: ${p.model}`;
+        document.querySelector("#demand-label").textContent = `All-India petrol demand · ${d.target_month}`;
+        document.querySelector("#demand").textContent = `${tmt.format(d.forecast)} TMT`;
+        document.querySelector("#demand-detail").textContent =
+          `thousand tonnes · ${range(d, tmt)} · latest observed: ${tmt.format(d.latest_observed_value)}`;
+        document.querySelector("#demand-model").textContent = `Model: ${d.model} · run ${data.run_id}`;
         result.hidden = false;
       } catch (error) {
         message.textContent = error instanceof Error

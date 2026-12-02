@@ -1,0 +1,7 @@
+series,transform,n,adf_stat,adf_p_value,kpss_stat,kpss_p_value,conclusion
+demand_tmt,log level,187,-0.7817333681299792,0.8244289561133582,1.9016584890108141,0.01,non-stationary
+demand_tmt,first difference of log,186,-7.730062253659357,1.1316295726142659e-11,0.06239779800756545,0.1,stationary
+demand_tmt,seasonal (12) difference of log,175,-3.252185266984394,0.01715585441703451,0.08768130537792607,0.1,stationary
+retail_price_inr_litre,log level,187,-0.7225785256832439,0.8408141928736284,1.6855769252562385,0.01,non-stationary
+retail_price_inr_litre,first difference of log,186,-8.092284935524356,1.3680516042076385e-12,0.054107401077743554,0.1,stationary
+retail_price_inr_litre,seasonal (12) difference of log,175,-2.966688002949318,0.038124612923578126,0.11418337729228537,0.1,stationary

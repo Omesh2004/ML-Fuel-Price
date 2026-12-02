@@ -1,0 +1,25 @@
+stage,scenario,horizon,model,forecast,raw_forecast_without_shrinkage,shrinkage_gamma
+demand,petrol-fleet growth -2% per year vs trend,1,hybrid_forecast_fleet,3828.86002561642,,
+demand,petrol-fleet growth +0% per year vs trend,1,hybrid_forecast_fleet,3835.311566405285,,
+demand,petrol-fleet growth +2% per year vs trend,1,hybrid_forecast_fleet,3841.6458952753983,,
+demand,petrol-fleet growth -2% per year vs trend,3,hybrid_forecast_fleet,3614.3440551937415,,
+demand,petrol-fleet growth +0% per year vs trend,3,hybrid_forecast_fleet,3632.645116435722,,
+demand,petrol-fleet growth +2% per year vs trend,3,hybrid_forecast_fleet,3650.673685578325,,
+demand,petrol-fleet growth -2% per year vs trend,6,hybrid_forecast_fleet,4064.7544217044374,,
+demand,petrol-fleet growth +0% per year vs trend,6,hybrid_forecast_fleet,4106.022022064587,,
+demand,petrol-fleet growth +2% per year vs trend,6,hybrid_forecast_fleet,4146.8789688864745,,
+demand,petrol-fleet growth -2% per year vs trend,12,hybrid_forecast_fleet,3926.356922636098,,
+demand,petrol-fleet growth +0% per year vs trend,12,hybrid_forecast_fleet,4006.4866557511205,,
+demand,petrol-fleet growth +2% per year vs trend,12,hybrid_forecast_fleet,4086.616388866143,,
+price,crude and FOB -20% at origin,1,B2_market_ridge,102.31087180163455,102.31353745253217,0.9862395439629923
+price,crude and FOB +0% at origin,1,B2_market_ridge,102.2676954273167,102.26975765037004,0.9862395439629923
+price,crude and FOB +20% at origin,1,B2_market_ridge,102.23243128698944,102.23400085395923,0.9862395439629923
+price,crude and FOB -20% at origin,3,B2_market_ridge,102.12,101.32743730676593,0.0
+price,crude and FOB +0% at origin,3,B2_market_ridge,102.12,100.54953891036558,0.0
+price,crude and FOB +20% at origin,3,B2_market_ridge,102.12,99.91838486227226,0.0
+price,crude and FOB -20% at origin,6,B2_market_ridge,101.85255594619724,101.33291967432494,0.3389254339270931
+price,crude and FOB +0% at origin,6,B2_market_ridge,101.60428980561647,100.60587829235735,0.3389254339270931
+price,crude and FOB +20% at origin,6,B2_market_ridge,101.40189088229705,100.01571615212566,0.3389254339270931
+price,crude and FOB -20% at origin,12,B2_market_ridge,101.00807703970739,101.00807703970739,1.0
+price,crude and FOB +0% at origin,12,B2_market_ridge,98.73201554825641,98.73201554825641,1.0
+price,crude and FOB +20% at origin,12,B2_market_ridge,96.91046248154383,96.91046248154383,1.0

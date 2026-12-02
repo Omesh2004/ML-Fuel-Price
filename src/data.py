@@ -32,7 +32,21 @@ NUMERIC_CANONICAL_COLUMNS = {
     "delhi_vat_rate_pct", "iip_index", "gdp_real", "petrol_fleet_vehicles",
     "rainfall_mm", "temperature_c", "ev_share", "working_days", "holidays",
     "tax_inr_litre", "price_source_days_covered", "price_source_distinct_daily_prices", *UNVERIFIED_COLUMNS,
+    "usd_inr_observation_days", "weekend_days", "diwali_month", "tax_change_month",
+    "vehicle_registrations",
 }
+
+# Columns an audited update patch may fill (plus *_status/_source_url/... metadata).
+PATCHABLE_COLUMNS = {
+    "petrol_demand_tmt", "demand_tmt", "retail_price_inr_litre",
+    "delhi_petrol_retail_price_inr_litre", "crude_usd_bbl", "usd_inr",
+    "petrol_fob_usd_bbl", "central_excise_inr_litre", "delhi_vat_rate_pct",
+    "price_source_days_covered", "price_source_distinct_daily_prices",
+    "usd_inr_observation_days", "iip_index", "gdp_real", "rainfall_mm",
+    "temperature_c", "ev_share", "working_days", "weekend_days", "holidays",
+    "diwali_month", "tax_change_month", "vehicle_registrations", "petrol_fleet_vehicles",
+}
+METADATA_SUFFIXES = ("_status", "_published_at", "_source_url", "_method", "_dataset_vintage")
 
 
 def _to_numeric(series: pd.Series) -> pd.Series:
@@ -140,23 +154,21 @@ def apply_monthly_updates(
         examples = [x.strftime("%Y-%m") for x in unknown_months[:10]]
         raise ValueError(f"Update file contains months outside the master index: {examples}")
 
-    permitted = {
-        "petrol_demand_tmt", "demand_tmt", "retail_price_inr_litre",
-        "delhi_petrol_retail_price_inr_litre", "crude_usd_bbl", "usd_inr",
-        "petrol_fob_usd_bbl", "central_excise_inr_litre", "delhi_vat_rate_pct",
-        "price_source_days_covered", "price_source_distinct_daily_prices",
-    }
     keyed = out.set_index("month")
     upd = updates.set_index("month")
     for col in upd.columns:
-        if col not in permitted and not col.endswith(("_status", "_published_at", "_source_url", "_method", "_dataset_vintage")):
+        if col not in PATCHABLE_COLUMNS and not col.endswith(METADATA_SUFFIXES):
             raise ValueError(f"Update file contains unsupported column: {col}")
-        if col.endswith(("_status", "_published_at", "_source_url", "_method", "_dataset_vintage")):
+        if col.endswith(METADATA_SUFFIXES):
             if col not in keyed.columns:
                 keyed[col] = pd.Series(pd.NA, index=keyed.index, dtype="string")
             else:
                 keyed[col] = keyed[col].astype("string")
-            keyed.loc[upd.index, col] = upd[col].reindex(upd.index).astype("string")
+            # Only write metadata the patch actually supplies; a blank cell in a
+            # later patch must not erase provenance recorded by an earlier one.
+            incoming = upd[col].astype("string")
+            incoming = incoming[incoming.notna() & (incoming.str.len() > 0)]
+            keyed.loc[incoming.index, col] = incoming
             continue
         canonical = COLUMN_ALIASES.get(col, col)
         values = _to_numeric(upd[col])
@@ -265,11 +277,27 @@ def coverage_table(df: pd.DataFrame) -> pd.DataFrame:
         if col == "month" or not pd.api.types.is_numeric_dtype(df[col]):
             continue
         nonmissing = int(df[col].notna().sum())
+        status_col = f"{col}_source_status"
+        synthetic = 0
+        if status_col in df.columns:
+            synthetic = int(df.loc[df[col].notna(), status_col].astype("string")
+                            .str.startswith("SYNTHETIC").fillna(False).sum())
+        if col in UNVERIFIED_COLUMNS:
+            status = "UNVERIFIED_USER_SUPPLIED"
+        elif nonmissing == 0:
+            status = "MISSING"
+        elif synthetic == nonmissing:
+            status = "SYNTHETIC_ESTIMATE"
+        elif synthetic:
+            status = "OBSERVED_PLUS_SYNTHETIC_GAP_FILL"
+        else:
+            status = "OBSERVED_OR_DERIVED"
         rows.append({
             "column": col,
             "non_missing": nonmissing,
+            "synthetic_values": synthetic,
             "missing": n - nonmissing,
             "coverage_pct": round(100 * nonmissing / n, 2) if n else np.nan,
-            "status": "UNVERIFIED_USER_SUPPLIED" if col in UNVERIFIED_COLUMNS else ("MISSING" if nonmissing == 0 else "OBSERVED_OR_DERIVED"),
+            "status": status,
         })
     return pd.DataFrame(rows).sort_values(["coverage_pct", "column"], ascending=[True, True]).reset_index(drop=True)

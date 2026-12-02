@@ -4,14 +4,23 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .data import UNVERIFIED_COLUMNS, apply_monthly_updates, coverage_table, load_monthly_master, validate_value_constraints
+from .data import COLUMN_ALIASES, UNVERIFIED_COLUMNS, apply_monthly_updates, coverage_table, load_monthly_master, validate_value_constraints
+
+
+def configured_update_paths(config: dict) -> list[Path]:
+    """Audited update patches in application order (synthetic drivers last, optional)."""
+    paths = [Path(p) for p in config.get("updates_paths", [])]
+    if config.get("use_synthetic_drivers", True) and config.get("synthetic_updates_path"):
+        paths.append(Path(config["synthetic_updates_path"]))
+    return paths
 
 
 def robust_outlier_diagnostics(df: pd.DataFrame) -> pd.DataFrame:
     """Flag extreme observations for review; never delete or winsorise them."""
     rows = []
     for col in df.select_dtypes(include=[np.number]).columns:
-        if col in {"price_source_days_covered", "price_source_distinct_daily_prices"}:
+        if col in {"price_source_days_covered", "price_source_distinct_daily_prices", "usd_inr_observation_days",
+                   "working_days", "weekend_days", "holidays", "diwali_month", "tax_change_month"}:
             continue
         values = pd.to_numeric(df[col], errors="coerce")
         valid = values.dropna()
@@ -56,8 +65,9 @@ def prepare_dataset(
     df = load_monthly_master(input_path, require_targets=False)
     df = apply_monthly_updates(df, update_path)
     # Re-normalise and validate after applying any patch.
-    from .data import coerce_numeric_columns, validate_monthly_index
-    df = validate_value_constraints(coerce_numeric_columns(validate_monthly_index(df)))
+    from .data import coerce_numeric_columns, normalize_schema, validate_monthly_index
+    # normalize_schema again so derived columns (crude INR/bbl) use patched FX values.
+    df = validate_value_constraints(coerce_numeric_columns(validate_monthly_index(normalize_schema(df))))
     output_path = Path(output_path)
     report_dir = Path(report_dir)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -79,10 +89,6 @@ def prepare_dataset(
             observed = 0
         target_rows.append((target, observed, n - observed))
 
-    crude = int(df["crude_usd_bbl"].notna().sum()) if "crude_usd_bbl" in df.columns else 0
-    fx = int(df["usd_inr"].notna().sum()) if "usd_inr" in df.columns else 0
-    fob = int(df["petrol_fob_usd_bbl"].notna().sum()) if "petrol_fob_usd_bbl" in df.columns else 0
-    verified_aux = [c for c in ("petrol_fleet_vehicles", "iip_index", "gdp_real", "rainfall_mm", "temperature_c", "ev_share") if c in df.columns and df[c].notna().any()]
     report = [
         "# Preprocessing and model-readiness report",
         "",
@@ -110,23 +116,32 @@ def prepare_dataset(
         price_statuses = {}
     report += [
         "",
-        "## Verified source coverage in this upload",
-        f"- Indian Basket crude USD/bbl: {crude}/{n}",
-        f"- USD/INR: {fx}/{n}",
-        f"- International petrol FOB: {fob}/{n}",
         f"- Demand source-status counts: {statuses if statuses else 'not recorded'}",
         f"- Price source-status counts: {price_statuses if price_statuses else 'not recorded'}",
-        f"- Other verified auxiliary model series detected: {', '.join(verified_aux) if verified_aux else 'none'}",
+        "",
+        "## Variable classification (observed / derived / synthetic estimate)",
+        "| Variable | Filled | Observed or derived | Synthetic estimate | Class |",
+        "|---|---:|---:|---:|---|",
+    ]
+    for _, row in coverage.iterrows():
+        if row["column"] in UNVERIFIED_COLUMNS or row["column"] in COLUMN_ALIASES or row["column"].endswith(("_days_covered", "_distinct_daily_prices", "_observation_days")):
+            continue
+        observed = int(row["non_missing"] - row["synthetic_values"])
+        report.append(f"| `{row['column']}` | {int(row['non_missing'])}/{n} | {observed} | {int(row['synthetic_values'])} | {row['status']} |")
+    report += [
+        "",
+        "Synthetic values are deterministic best estimates (status prefix `SYNTHETIC_`) used only for",
+        "explanatory variables. They must be disclosed as estimates; targets are never synthetic.",
         "",
         "## Preprocessing policy",
         "1. Source names are mapped to canonical model names; original source columns remain for traceability.",
-        "2. Missing targets are not zero-filled, interpolated, or forward-filled.",
-        "3. Missing explanatory variables remain missing in the master. Median imputation and missingness indicators are fitted inside each training fold only.",
-        "4. Extreme values are flagged, not automatically removed. COVID-19, policy and real market shocks must remain unless a source error is proven.",
-        "5. The user-pasted rainfall and vehicle-count columns are explicitly unverified and excluded from model features by default.",
-        "6. VAT percentage, excise INR/litre and total tax must remain separate until historical effective-date and price-base information is verified.",
-        "7. Crude INR/bbl is derived only when both crude USD/bbl and USD/INR are available for the same month.",
-        "8. Known-late monthly explanatory series use conservative publication lags in feature engineering; release-date vintages are still required for a certified point-in-time backtest.",
+        "2. Targets (demand, Delhi price) are never zero-filled, interpolated, forward-filled or synthesised.",
+        "3. Explanatory-variable gaps are filled first from external observed sources (FRED USD/INR, OECD IIP, IMD rainfall, calendar), then from labelled synthetic estimates when `use_synthetic_drivers` is true. Each value's `<column>_source_status` records which.",
+        "4. Any remaining feature gaps are handled by median imputation with missingness indicators fitted inside each training fold only.",
+        "5. Extreme values are flagged, not removed. COVID-19, policy and market shocks are kept, with indicator variables.",
+        "6. The raw pasted vehicle-count column is all-vehicle Vahan registrations with incomplete early coverage; it is used only for the seasonal shape of the synthetic registration series, never as fleet stock.",
+        "7. Crude INR/bbl is derived only from same-month crude USD/bbl and USD/INR.",
+        "8. Publication lags are applied before feature construction; row-level release vintages are still unavailable, so backtests are retrospective.",
         "",
         "## Model readiness",
     ]

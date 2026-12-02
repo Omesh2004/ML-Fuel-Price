@@ -1,0 +1,73 @@
+analysis,setting,horizon,model,n,mae,mape_pct,bias_pct
+demand sample / drivers,"baseline (all history, all drivers)",1,hybrid_forecast_fleet,24,84.04071153194478,2.3347978862842136,-0.9198287825414908
+demand sample / drivers,"baseline (all history, all drivers)",1,mlr_ridge,24,94.1413041889587,2.6323155587767473,-0.38291218675151534
+demand sample / drivers,"baseline (all history, all drivers)",3,hybrid_forecast_fleet,24,85.47351859926054,2.4063646119709747,0.9697443347160403
+demand sample / drivers,"baseline (all history, all drivers)",3,mlr_ridge,24,81.68132244441328,2.2479243738774164,-0.895957004648122
+demand sample / drivers,"baseline (all history, all drivers)",6,hybrid_forecast_fleet,24,87.76273116428769,2.4935548048351266,1.279473498608139
+demand sample / drivers,"baseline (all history, all drivers)",6,mlr_ridge,24,91.6657241823299,2.560152085913618,-0.7782750679256377
+demand sample / drivers,"baseline (all history, all drivers)",12,hybrid_forecast_fleet,24,110.66560355564155,3.1444893723339673,2.6431855262996864
+demand sample / drivers,"baseline (all history, all drivers)",12,mlr_ridge,24,83.09988279744515,2.3064633977013136,-0.6775648609415147
+demand sample / drivers,COVID-19 months excluded from training,1,hybrid_forecast_fleet,24,75.20857795090673,2.12128365603977,1.021483511106728
+demand sample / drivers,COVID-19 months excluded from training,1,mlr_ridge,24,87.1923394266051,2.478768311548879,0.09342266067925419
+demand sample / drivers,COVID-19 months excluded from training,3,hybrid_forecast_fleet,24,72.65921624210655,2.068866613168634,1.2884172063278914
+demand sample / drivers,COVID-19 months excluded from training,3,mlr_ridge,24,68.53094925677857,1.9307697207445307,0.06763235767259264
+demand sample / drivers,COVID-19 months excluded from training,6,hybrid_forecast_fleet,24,64.13537957343033,1.8077250738968198,0.944849386387807
+demand sample / drivers,COVID-19 months excluded from training,6,mlr_ridge,24,79.01616676045376,2.2352761653472903,-0.01796067812729583
+demand sample / drivers,COVID-19 months excluded from training,12,hybrid_forecast_fleet,24,117.05298808930094,3.302375423597493,3.1060077927776217
+demand sample / drivers,COVID-19 months excluded from training,12,mlr_ridge,24,106.03976494786151,2.956485812270416,-0.5904917066844161
+demand sample / drivers,training starts 2013-04,1,hybrid_forecast_fleet,24,91.69810722074959,2.5428259468897947,-1.4660315010945282
+demand sample / drivers,training starts 2013-04,1,mlr_ridge,24,100.44663481439386,2.7977442291556005,-0.9649290991933158
+demand sample / drivers,training starts 2013-04,3,hybrid_forecast_fleet,24,89.44332904535692,2.508098909644584,0.565903336871282
+demand sample / drivers,training starts 2013-04,3,mlr_ridge,24,92.5654693789777,2.5364100783872354,-1.603752306278533
+demand sample / drivers,training starts 2013-04,6,hybrid_forecast_fleet,24,95.18803203649567,2.6908982695570334,0.92176200131436
+demand sample / drivers,training starts 2013-04,6,mlr_ridge,24,108.9944029133279,3.0205368378353885,-1.6175261733444974
+demand sample / drivers,training starts 2013-04,12,hybrid_forecast_fleet,24,117.24845109862952,3.326958856196012,2.7319239587211066
+demand sample / drivers,training starts 2013-04,12,mlr_ridge,24,85.20639005073495,2.3496742854567336,-1.2282682134338319
+demand sample / drivers,synthetic drivers excluded from features,1,hybrid_forecast_fleet,24,84.04071153194478,2.3347978862842136,-0.9198287825414908
+demand sample / drivers,synthetic drivers excluded from features,1,mlr_ridge,24,97.40511115033621,2.7181139475691047,-0.6422405901890657
+demand sample / drivers,synthetic drivers excluded from features,3,hybrid_forecast_fleet,24,85.47351859926054,2.4063646119709747,0.9697443347160403
+demand sample / drivers,synthetic drivers excluded from features,3,mlr_ridge,24,90.13223756152547,2.4726079700388617,-1.5693321031071634
+demand sample / drivers,synthetic drivers excluded from features,6,hybrid_forecast_fleet,24,87.76273116428769,2.4935548048351266,1.279473498608139
+demand sample / drivers,synthetic drivers excluded from features,6,mlr_ridge,24,106.90094353954014,2.942078861060811,-2.247093208526407
+demand sample / drivers,synthetic drivers excluded from features,12,hybrid_forecast_fleet,24,110.66560355564155,3.1444893723339673,2.6431855262996864
+demand sample / drivers,synthetic drivers excluded from features,12,mlr_ridge,24,108.72168724551209,2.9970183591455175,-2.9012793880635814
+fleet deregistration,0.4% of stock per month,1,hybrid_forecast_fleet,24,90.53876853545233,2.509746655394147,-1.9246208942822647
+fleet deregistration,0.4% of stock per month,3,hybrid_forecast_fleet,24,76.25964314729295,2.1281580521399492,-0.1089837837097235
+fleet deregistration,0.4% of stock per month,6,hybrid_forecast_fleet,24,72.08229515434601,2.018191245803883,0.0639592922810618
+fleet deregistration,0.4% of stock per month,12,hybrid_forecast_fleet,24,77.3114514477136,2.1659098314113048,0.5930111465312168
+fleet deregistration,0.6% of stock per month,1,hybrid_forecast_fleet,24,84.04071153194475,2.3347978862842127,-0.9198287825414871
+fleet deregistration,0.6% of stock per month,3,hybrid_forecast_fleet,24,85.47351859926034,2.406364611970969,0.9697443347160414
+fleet deregistration,0.6% of stock per month,6,hybrid_forecast_fleet,24,87.76273116428797,2.493554804835135,1.279473498608149
+fleet deregistration,0.6% of stock per month,12,hybrid_forecast_fleet,24,110.66560355564194,3.1444893723339784,2.643185526299697
+fleet deregistration,0.8% of stock per month,1,hybrid_forecast_fleet,24,88.2796491370659,2.454625146376768,-0.09525498566746786
+fleet deregistration,0.8% of stock per month,3,hybrid_forecast_fleet,24,102.29913356326865,2.8873637504102114,1.856863278684743
+fleet deregistration,0.8% of stock per month,6,hybrid_forecast_fleet,24,106.95064305721269,3.0553868635539128,2.2263845572499097
+fleet deregistration,0.8% of stock per month,12,hybrid_forecast_fleet,24,151.98019795329242,4.341040480937839,4.159301244242855
+density (kg/litre),0.720,1,hybrid_forecast_fleet,24,84.0407115319447,2.334797886284212,-0.9198287825414866
+density (kg/litre),0.720,3,hybrid_forecast_fleet,24,85.4735185992605,2.4063646119709734,0.9697443347160436
+density (kg/litre),0.720,6,hybrid_forecast_fleet,24,87.76273116428798,2.493554804835135,1.2794734986081433
+density (kg/litre),0.720,12,hybrid_forecast_fleet,24,110.66560355564205,3.1444893723339806,2.6431855262996984
+density (kg/litre),0.745,1,hybrid_forecast_fleet,24,84.04071153194478,2.3347978862842136,-0.9198287825414908
+density (kg/litre),0.745,3,hybrid_forecast_fleet,24,85.47351859926054,2.4063646119709747,0.9697443347160403
+density (kg/litre),0.745,6,hybrid_forecast_fleet,24,87.76273116428769,2.4935548048351266,1.279473498608139
+density (kg/litre),0.745,12,hybrid_forecast_fleet,24,110.66560355564155,3.1444893723339673,2.6431855262996864
+density (kg/litre),0.775,1,hybrid_forecast_fleet,24,84.04071153194486,2.3347978862842163,-0.9198287825414913
+density (kg/litre),0.775,3,hybrid_forecast_fleet,24,85.4735185992605,2.4063646119709725,0.9697443347160477
+density (kg/litre),0.775,6,hybrid_forecast_fleet,24,87.76273116428762,2.4935548048351244,1.2794734986081444
+density (kg/litre),0.775,12,hybrid_forecast_fleet,24,110.66560355564212,3.1444893723339833,2.6431855262997
+beta_D (price Eq. 8),beta_D = 0.0,1,B3_demand_index,24,0.3081989247311861,0.3073103807254052,-0.3196418450067437
+beta_D (price Eq. 8),beta_D = 0.0,3,B3_demand_index,24,0.9248655913978515,0.9114915572361564,-0.9592043329661586
+beta_D (price Eq. 8),beta_D = 0.0,6,B3_demand_index,24,1.6624462365591424,1.63423477241483,-1.7241701370041014
+beta_D (price Eq. 8),beta_D = 0.0,12,B3_demand_index,24,2.025080645161293,2.0168816106570486,-1.352393076108775
+beta_D (price Eq. 8),beta_D = 0.25,1,B3_demand_index,24,0.7197848599004661,0.7430742110528581,-0.04816927150089754
+beta_D (price Eq. 8),beta_D = 0.25,3,B3_demand_index,24,1.71810128669916,1.751460041644265,-0.4124433426668882
+beta_D (price Eq. 8),beta_D = 0.25,6,B3_demand_index,24,2.187970462350476,2.2118868850224325,-0.8064495101990008
+beta_D (price Eq. 8),beta_D = 0.25,12,B3_demand_index,24,3.0020379561971633,3.0804930154512684,0.7191528670800729
+beta_D (price Eq. 8),beta_D = 0.5,1,B3_demand_index,24,1.135268644532114,1.1829509985000408,0.22330330200494866
+beta_D (price Eq. 8),beta_D = 0.5,3,B3_demand_index,24,2.7570627884520853,2.843388797663151,0.13431764763238088
+beta_D (price Eq. 8),beta_D = 0.5,6,B3_demand_index,24,2.8506737289161665,2.9305651966708877,0.11127111660610171
+beta_D (price Eq. 8),beta_D = 0.5,12,B3_demand_index,24,4.205692931315663,4.377215239661698,2.790698810268925
+beta_D (price Eq. 8),beta_D = 1.0,1,B3_demand_index,24,1.966236213795413,2.0627045733944094,0.7662484490166429
+beta_D (price Eq. 8),beta_D = 1.0,3,B3_demand_index,24,5.0619415241952685,5.249490465828355,1.2278396282309216
+beta_D (price Eq. 8),beta_D = 1.0,6,B3_demand_index,24,4.292960361058137,4.487649111207482,1.9467123702163043
+beta_D (price Eq. 8),beta_D = 1.0,12,B3_demand_index,24,6.974544114000577,7.3264939072272774,6.9337906966466205

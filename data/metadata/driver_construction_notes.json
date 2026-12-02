@@ -1,0 +1,16 @@
+{
+  "usd_inr_fred_months_filled": 44,
+  "iip_observed_last_month": "2024-03",
+  "fob_regression": {
+    "slope": 1.0975670861502151,
+    "intercept": -0.3125157717267175,
+    "overlap_months": 60,
+    "in_sample_mape_pct": 3.4548025889148635
+  },
+  "implied_intensity_litres_per_vehicle_month": {
+    "first": 17.42,
+    "last": 24.39,
+    "min": 7.57,
+    "max": 25.5
+  }
+}

@@ -1,0 +1,194 @@
+{
+  "run_id": "20261202T173324Z_36f5ab7e",
+  "status": "COMPLETED",
+  "started_at_utc": "2026-12-02T17:33:24.438436+00:00",
+  "config_path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\configs\\config.yaml",
+  "config_sha256": "bfa9a6403325a961af34b5b6d04e98aaec8cce64543af76d348dd1b8faad9552",
+  "config": {
+    "raw_data_path": "data/raw/petrol_btp_monthly_master_uploaded.csv",
+    "data_path": "data/processed/monthly_master.csv",
+    "updates_paths": [
+      "data/updates/ppac_motor_spirit_full_history.csv",
+      "data/updates/ppac_delhi_petrol_monthly_pre2017.csv",
+      "data/updates/ppac_delhi_petrol_monthly_2017_06_2026_10.csv",
+      "data/updates/rbi_usd_inr_monthly.csv",
+      "data/updates/ppac_petrol_fob_monthly.csv",
+      "data/updates/external_observed_drivers_monthly.csv"
+    ],
+    "synthetic_updates_path": "data/updates/synthetic_drivers_monthly.csv",
+    "use_synthetic_drivers": true,
+    "output_dir": "artifacts",
+    "horizons": [
+      1,
+      3,
+      6,
+      12
+    ],
+    "initial_train_months": 84,
+    "test_months": 24,
+    "development_start_month": "2018-01-01",
+    "refit_every_months": {
+      "development": 3,
+      "test": 1
+    },
+    "random_seed": 42,
+    "lstm_seeds": 3,
+    "release_lags_months": {
+      "demand_tmt": 1,
+      "iip_index": 2,
+      "gdp_real": 5,
+      "petrol_fob_usd_bbl": 1,
+      "petrol_fleet_vehicles": 1,
+      "vehicle_registrations": 1,
+      "ev_share": 1,
+      "crude_usd_bbl": 1,
+      "usd_inr": 1,
+      "crude_inr_bbl": 1,
+      "rainfall_mm": 1,
+      "temperature_c": 1
+    },
+    "target_release_lag_months": 1,
+    "retail_price_target_release_lag_months": 0,
+    "stage2_min_train_rows": 48,
+    "stage2_demand_model": "selected",
+    "density_kg_per_litre": 0.745
+  },
+  "source_data": {
+    "path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\data\\raw\\petrol_btp_monthly_master_uploaded.csv",
+    "sha256": "ca0f878c43a278f735deb235798b34f54390ccc606bbd3cef1132b3dbbd6bd70"
+  },
+  "update_files": [
+    {
+      "path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\data\\updates\\ppac_motor_spirit_full_history.csv",
+      "sha256": "cf4b8401c124664b0515e168ed7a75c60bd32251ef8973c5d1b3417a392d863c"
+    },
+    {
+      "path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\data\\updates\\ppac_delhi_petrol_monthly_pre2017.csv",
+      "sha256": "bc2ca9d62a05c8889b311b32b322a23d2a41f931b5e7b559d8f9bd80e3cb8eb1"
+    },
+    {
+      "path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\data\\updates\\ppac_delhi_petrol_monthly_2017_06_2026_10.csv",
+      "sha256": "b282be0ba99802a2d6aa43d6cba4c6dcaa307c55459cc3331e6197f79a8704e8"
+    },
+    {
+      "path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\data\\updates\\rbi_usd_inr_monthly.csv",
+      "sha256": "d5d130b9bde046734f85a1c8ae5c7a5b2381c8d54ce12becf29ba836c0f39786"
+    },
+    {
+      "path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\data\\updates\\ppac_petrol_fob_monthly.csv",
+      "sha256": "e0ed7d3be02c9d54a449520037c0a1894dfb33de329cd04f13e12ace280b2063"
+    },
+    {
+      "path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\data\\updates\\external_observed_drivers_monthly.csv",
+      "sha256": "dc6a0f1ba012506ea8fbbea6a7c94354bb41531531ac63eee3f9c41e91206403"
+    },
+    {
+      "path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\data\\updates\\synthetic_drivers_monthly.csv",
+      "sha256": "55d6cd6c6d320851e07b6fb27aa99b82f2ad5c10c8cc4bc73621dde94934b625"
+    }
+  ],
+  "environment": {
+    "python": "3.13.14 (tags/v3.13.14:fd17997, Jun 10 2026, 13:03:48) [MSC v.1944 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "numpy": "2.3.5",
+    "pandas": "2.2.3",
+    "scikit_learn": "1.8.0",
+    "statsmodels": "0.15.0",
+    "xgboost": "3.4.1"
+  },
+  "stages": {
+    "demand_readiness": {
+      "ready": true,
+      "test_start_position": 163,
+      "test_months_expected": 24,
+      "test_months_observed": 24,
+      "train_rows_by_horizon": {
+        "1": 161,
+        "3": 157,
+        "6": 151,
+        "12": 139
+      },
+      "test_origin_observed_by_horizon": {},
+      "min_train_rows": 84,
+      "complete_holdout": true,
+      "enough_history": true
+    },
+    "price_readiness": {
+      "ready": true,
+      "test_start_position": 163,
+      "test_months_expected": 24,
+      "test_months_observed": 24,
+      "train_rows_by_horizon": {
+        "1": 162,
+        "3": 158,
+        "6": 152,
+        "12": 140
+      },
+      "test_origin_observed_by_horizon": {
+        "1": 24,
+        "3": 24,
+        "6": 24,
+        "12": 24
+      },
+      "min_train_rows": 48,
+      "complete_holdout": true,
+      "enough_history": true
+    },
+    "demand": {
+      "status": "SUCCEEDED",
+      "forecast_rows": 6322,
+      "selected": {
+        "1": "lstm",
+        "3": "seasonal_drift",
+        "6": "seasonal_drift",
+        "12": "lstm"
+      }
+    },
+    "price": {
+      "status": "SUCCEEDED",
+      "forecast_rows": 2643,
+      "selected": {
+        "1": "B1_arima",
+        "3": "B0_no_change",
+        "6": "B0_no_change",
+        "12": "B0_no_change"
+      },
+      "stage2_demand_input": {
+        "1": "lstm",
+        "3": "seasonal_drift",
+        "6": "seasonal_drift",
+        "12": "lstm"
+      }
+    }
+  },
+  "prepared_data": {
+    "path": "C:\\Users\\omesh\\Downloads\\petrol_forecasting_btp_v2_audited\\petrol_forecasting_btp_v2\\data\\processed\\monthly_master.csv",
+    "sha256": "fce826995fc5038f99e27b4b1c0e6881f18b650795af7b881c0a25adb9946052",
+    "rows": 187,
+    "first_month": "2011-04",
+    "last_month": "2026-10"
+  },
+  "completed_at_utc": "2026-12-02T17:46:57.959234+00:00",
+  "runtime_seconds": 813.5,
+  "run_outputs": {
+    "correlation_matrix.csv": "eaafdbbcdaabc92459c991b97b572d2dabd7156386cb62f48beb5999576bc79c",
+    "demand_dm_tests.csv": "ff700a909a615032875a12435bed6165e00c9bb553111496eaa7457217da3ac8",
+    "demand_forecasts.csv": "4f01026353c7a4eb40b51c39006cf3e56af915ed75a90490f32f7683bc599663",
+    "demand_metrics.csv": "4b4c7abb59441c56876bb31f190a1715106b24d79ecf99e0d7046f902a088064",
+    "future_forecasts.csv": "ab93c9ab84e93fc2f3614b4d8a62fa4fea1d503b597f8af56012c620ba260da2",
+    "hybrid_intensity_elasticities.csv": "9618d656c36d2b44dda44a7845a5fb9ebaf9127ac35e5fa2fa3dc451ac09d04c",
+    "hyperparameters.csv": "496849312555593ae1b0836df0d1014c3e5e82323ce0497d6005e1ce077db2d9",
+    "hypotheses.csv": "dbb1e47bf171a5f43c26cb8077ec35d895e95fcd47f47b31d3b935c21f00803a",
+    "lagged_cross_correlation.csv": "6931e7a4489a8d18b023412722aec7fcc24434377383a17a6c16a83e5649b193",
+    "model_selection.csv": "c279218a1eae185834277cb2688b12630e69f2174fb35f398052e59b76f4845d",
+    "permutation_importance.csv": "6be3a4611fec4b71349481ce65f47af8043a8a149127a7a54a9f520e0149f6fc",
+    "price_dm_tests.csv": "946abe361adaa93aa21430a92a31d27930eb98c28afde107c7eb9637080cf73c",
+    "price_forecasts.csv": "13690b3c602332c0f050bda276dc0ff8f7d30860c0cf71760977def286a6a5f4",
+    "price_metrics.csv": "5762a0e0fed71e5fbc648be72e4619ef3d354b235d63afd1c77ce94c03425d7a",
+    "price_metrics_by_change_month.csv": "577c819f945eb32e5a43a511aad73bf0970fb515666fe161bf38e8e928b8ada6",
+    "residual_diagnostics.csv": "257a4f269857ea00a0089d0211138ec4c339ea75fb09a7a0154ce4d6697f521f",
+    "scenario_forecasts.csv": "3cf0d9ce20409fd746ce9c6cf16ea1047927325ff69fd8b71985104b9249f585",
+    "sensitivity_analysis.csv": "cc075c6e025d97b293881b5d93575d61ea8a68b62fb83291ab5a39f17ba75499",
+    "stationarity_tests.csv": "ec6ba48d593c9b731bd156c4052976ed21bcd367fcabe1eb8177752b629d1140"
+  }
+}

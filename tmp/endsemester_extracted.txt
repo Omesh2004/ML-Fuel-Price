@@ -1,0 +1,721 @@
+--- Page 1 ---
+B.TECH PROJECT · END-SEMESTER EVALUATION
+Machine-Learning-Based Forecasting of  
+Petrol Demand and Retail Price
+A two-stage, demand-driven framework using socio-economic, mobility and market variables
+187
+monthly observations, Apr  
+2011 – Oct 2026
+16 + 7
+demand and price  
+models compared
+24
+untouched test months, Nov  
+2024 – Oct 2026
+1.5–
+3.2%
+test MAPE of the selected  
+demand models
+Omesh Mehta (2301CB32) · Ankit Chatterjee (2301CB57)
+Supervisor: Dr. Nitin Dutt Chaturvedi
+Department of Chemical Engineering
+Indian Institute of Technology Patna ·  
+December 2026
+
+--- Page 2 ---
+Petrol demand and price in India
+Demand grows steadily with the fleet; pump prices are set by oil companies and move in steps.
+Road fuel
+Two-wheelers and cars burn most of  
+India’s petrol. PPAC reports it monthly as  
+Motor Spirit (MS) [3].
+Strong growth
+Consumption rose from about 1,200 to  
+3,800 thousand tonnes a month between  
+2011 and 2026, with a sharp COVID-19 dip  
+in April 2020.
+Administered prices
+Deregulated in June 2010 [2] and revised  
+daily since 16 June 2017 [4], yet the Delhi  
+price stays flat for long stretches.
+Source: PPAC historical consumption workbook and FY2026–27 Y2 report; Figure 3 of the project outputs. 2
+
+--- Page 3 ---
+From price history to a demand-driven forecast
+The earlier formulation repeats past patterns; the present one models what generates demand.
+EXISTING APPROACH
+Past prices
+P(t), P(t−1), …
+Univariate model
+ARIMA / LSTM [5, 6]
+Future price
+P(t+h)
+No drivers and little explanation. The studies reviewed are price-only [5, 6] or annual econometrics [1, 2].
+PROPOSED AND IMPLEMENTED
+Drivers X(t)
+fleet · activity · weather  
+· calendar
+Stage 1
+demand forecast D(t+h)
+Stage 2
++ crude, FX, tax, P(t)
+Future price
+P(t+h)
+Explainable, monthly and strictly out of sample, with a direct test of whether demand adds information to the price  
+forecast (H3).
+3
+
+--- Page 4 ---
+Objectives and hypotheses
+Seven objectives from the proposal and three hypotheses to be tested, not assumed.
+# Objective
+O1 Assemble a sourced monthly dataset of demand, price and drivers
+O2 Formulate a physical demand identity and a hybrid model
+O3 Compare statistical, ML and deep-learning demand models with  
+naïve benchmarks
+O4 Define how future driver values are obtained
+O5 Build the price stage and test forecast demand by ablation
+O6 Rolling-origin evaluation with MAE, RMSE, MAPE, MASE, R²
+O7 Produce forecasts with assumptions and limitations
+H1
+Models with exogenous drivers beat  
+seasonal-naïve and ARIMA benchmarks out  
+of sample.
+H2
+The hybrid fleet × intensity model is about as  
+accurate as the best direct ML model.
+H3
+Adding forecast demand lowers out-of-
+sample price error.
+4
+
+--- Page 5 ---
+From mid-semester to end-semester
+At mid-semester every model stage was blocked by missing data. All stages now run end to end.
+Item Mid-semester (Nov 2026) End-semester (Dec 2026)
+Demand history 7 of 187 months 187 of 187 months (PPAC)
+Delhi price history 74 of 187 months 187 of 187 months (PPAC)
+Explanatory variables filled 1 of 14 (crude only) 14 of 14, each labelled observed, derived or  
+estimated
+Demand models 4 (naïve, Ridge, RF, HGB) 16, incl. SARIMA, ARIMAX, XGBoost, LSTM,  
+hybrid
+Price models 3 (B0, B2, B4) 7: B0–B4 plus references
+Model stages run on real data 0 of 3 (blocked) 3 of 3, scored on a 24-month test period
+Statistical tests none Diebold–Mariano, ADF, KPSS, Ljung–Box, ARCH-
+LM
+Forecast output none 1, 3, 6, 12 months with 80% intervals
+Automated tests 22 passing 32 passing, incl. a future-data leakage test
+5
+
+--- Page 6 ---
+The monthly dataset, Apr 2011 – Oct 2026
+Targets are fully observed; drivers without an official monthly series are labelled estimates.
+Variable Source Observed Estimated Used in
+Petrol demand (MS) PPAC workbook + FY27 Y2 report 187 0 Stage 1 target
+Delhi petrol price PPAC revisions + daily RSP 187 0 Stage 2 target
+Indian Basket crude PPAC 187 0 Stage 2
+USD/INR RBI (143) + FRED (44) 187 0 Stage 2
+Petrol FOB, 92 RON PPAC, 2018-04 to 2023-03 60 127 Stage 2
+IIP (FY12 = 100) OECD MEI via FRED 156 31 Stage 1
+Rainfall, all-India IMD monthly table 177 10 Stage 1
+Calendar Derived (working days, holidays) 187 0 Stage 1
+Real GDP, quarterly Annual aggregates, split 0 187 Stage 1
+Fleet, registrations, EV Sales totals + Vahan shape 0 187 Stage 1, hybrid
+Excise and Delhi VAT Effective-date schedules 0 187 Stage 2
+Temperature Climatology + trend 0 187 Stage 1
+6
+
+--- Page 7 ---
+How the estimated drivers were built and checked
+Deterministic best estimates, labelled SYNTHETIC_ in the data and removable with one configuration switch.
+Variable Construction
+FOB gaps Log-log regression on Indian Basket crude (slope 1.10)
+Excise, VAT Effective-date schedules, calendar-day weighted
+Real GDP Annual constant-price totals split by quarter; COVID  
+quarters from published growth
+Petrol fleet N(t) = N(t−1)(1 − 0.6%) + new petrol vehicles; 92 million in  
+Apr 2011
+Registrations, EV share Fiscal-year sales totals × Vahan seasonal shape; EV share  
+0.1% → 8.6%
+IIP after Mar 2024,  
+2026 rain, temperature
+Seasonal growth or 1996–2025 climatology
+₹0.03
+mean FRED − RBI USD/INR gap, 143  
+shared months
+3.5%
+FOB regression error on the 60  
+observed months
+17–24 L
+implied petrol per vehicle per month; 7.6 L in the  
+Apr 2020 lockdown
+7
+
+--- Page 8 ---
+The Delhi retail-price target
+Monthly means of the daily Delhi IOC petrol price, rebuilt for the full 187 months.
+Apr 2011 – May 2017
+74 months rebuilt from PPAC’s dated price  
+revisions, expanded to calendar days.
+June 2017 bridge
+Revision table for 1–15 June, daily prices  
+for 16–30 June.
+Jun 2017 – Oct 2026
+Means of 3,452 daily PPAC prices; the  
+partial November 2026 is excluded.
+Source: PPAC Delhi RSP revision table and daily metro RSP [4]; Figure 4 of the project outputs. Latest month:  
+₹102.12 per litre (Oct 2026). 8
+
+--- Page 9 ---
+Exploratory analysis
+Both targets need differencing; activity and vehicle sales move most with demand.
+Series ADF p KPSS p Result
+ln demand 0.82 0.01 non-stationary
+Δ ln demand <0.001 0.10 stationary
+ln price 0.84 0.01 non-stationary
+Δ ln price <0.001 0.10 stationary
+Correlation of year-on-year log changes with demand: IIP 0.87 , 
+registrations 0.71 , GDP 0.70 , crude 0.33, retail price 0.02.
+The shared COVID-19 shock inflates these values, so they guide feature choice  
+but are not causal evidence.
+9
+
+--- Page 10 ---
+Overall methodology
+From raw sources to forecasts: one reproducible batch pipeline, run with python run.py .
+1 INPUT
+Sources
+PPAC, RBI, FRED,  
+OECD, IMD files
+data/raw
+2 ACQUISITION
+Audited  
+patches
+ingest and  
+driver build
+scripts/
+3 PREPARATION
+Master + QC
+fill-only merge,  
+checks
+data.py,  
+preprocessing.py
+4 FEATURES
+Lag-safe  
+features
+release lags, log  
+growth
+features.py
+5 MODELLING
+Two stages
+demand, hybrid,  
+LSTM, price
+demand.py,  
+hybrid.py, lstm.py,  
+price_stage.py
+6 EVALUATION
+Tests, outputs
+metrics, DM,  
+figures
+evaluation.py,  
+diagnostics.py
+Reproducible
+Every run writes artifacts/runs/<id>/  
+with SHA-256 hashes of all inputs,  
+package versions and a status in  
+run_manifest.json.
+Fail-closed
+Missing inputs, conflicting patches or an  
+incomplete test period stop the run  
+instead of producing partial results.
+Tested
+32 automated tests, including LSTM  
+gradient checks and a leakage test that  
+alters future data.
+10
+
+--- Page 11 ---
+System architecture
+Five layers; every model is refit at each forecast origin inside the rolling-origin backtest.
+INPUTS
+Raw master
+187 monthly rows, CSV
+Audited patches
+targets, market, drivers
+config.yaml
+horizons, lags,  
+windows, seed
+DATA LAYER
+data.py
+aliases, monthly index,  
+fill-only patches,  
+value checks
+preprocessing.py
+master CSV, QC and  
+outlier reports
+drivers.py
+calendar, tax schedules,  
+estimates
+FEATURE LAYER
+features.py
+release-lag shifts
+log lags and growth
+rolling means
+target-month calendar
+COVID and regime flags
+MODELLING
+demand.py
+benchmarks, SARIMA,  
+ETS, ARIMAX,  
+ML, LSTM
+hybrid.py
+fleet × intensity
+price_stage.py
+B0–B4 on log  
+price change
+OUTPUTS
+evaluation.py
+metrics, DM tests,  
+selection
+Run folder
+CSVs, figures,  
+summary, manifest
+app.py
+local forecast page
+run.py  validates the configuration, orchestrates every stage, hashes the inputs and writes the run manifest.
+11
+
+--- Page 12 ---
+Validation design and leakage control
+Models are chosen on the development window; the last 24 months are only ever used for the final score.
+Training only · 81 months Development · 82 months: tuning, selection Test · 24
+Apr 2011 – Dec 2017 Jan 2018 – Oct 2024 (incl. COVID-19) Nov 2024 –  
+Oct 2026
+Expanding window
+At least 84 training months;  
+the origin moves one month  
+at a time. Refit at every test  
+origin, every 3 months in  
+development.
+Publication lags
+Demand 1 month, IIP 2, GDP  
+5, market series 1, Delhi  
+price 0. Labels are used only  
+once released.
+Forward-chaining  
+tuning
+3 folds of 12 months with a  
+12-month gap, using pre-
+test data only. Scalers and  
+imputers fit inside each fold.
+Same months  
+for all
+Every model is scored on  
+the same target months, so  
+differences are not due to  
+sample size.
+12
+
+--- Page 13 ---
+Stage 1: demand models
+ML models predict ln D(t+h) − ln D(latest released), so trees never have to extrapolate a trend.
+Family Models Tuned or fixed settings
+Benchmarks Naïve, seasonal naïve, seasonal drift No parameters
+Time series SARIMA(1,1,0)(1,0,0)₁₂, damped seasonal ETS On ln D, refit each origin
+ARIMAX SARIMA errors + IIP, price, EV share, calendar Oracle vs forecast drivers
+Linear Multiple linear regression (ridge), lasso Ridge α = 100; lasso α = 0.01
+Trees Decision tree, random forest, GB, XGBoost Depth 2–5; learning rate 0.03–0.05
+Sequence LSTM, 8 units, 12-month window 3 seeds averaged, 150 epochs
+Hybrid Fleet × intensity (Specification B) Ridge on ln u, Duan smearing
+Features: lagged log demand, growth rates, released drivers, target-month calendar and the seasonal-drift forecast as an anchor.
+13
+
+--- Page 14 ---
+Specification B: the hybrid demand model
+Demand as petrol fleet × litres per vehicle, with the intensity learned from drivers.
+Litres(t) = Σ over classes j of N(j,t) · S(j,t) · VKT(j,t) /  
+FE(j,t) + e(t)
+Np(t) = Σ N(j,t) · S(j,t), u(t) = Litres(t) / Np(t)
+ln u(t+h) = g(ln P, ln IIP, EV, weather, calendar) + ε
+D̂(t+h) = N̂p(t+h) · exp(ln û) · smear
+The fleet N̂p is projected from released data (forecast setting) or taken as  
+actual (oracle setting). The density ρ cancels, so the demand forecast does not  
+depend on it.
+ESTIMATED RESPONSES OF ln u (h = 1, n = 160, R²  
+= 0.45)
+Term Coefficien
+t
+p-value
+ln retail price +0.22 0.28
+ln IIP (activity) +0.21 0.15
+EV share (%) +0.012 0.16
+COVID-19 period −0.096 0.23
+Diwali month +0.026 0.13
+Days in month +0.023 <0.001
+HAC standard errors. Price and income responses  
+are not significant at the monthly per-vehicle level.
+14
+
+--- Page 15 ---
+Stage 2: price models and the H3 ablation
+Target: ln P(t+h) − ln P(t). B2 and B4 differ only by the forecast-demand input.
+B0
+No change
+P̂(t+h) = P(t)
+B1
+ARIMA
+ARIMA(1,1,0) on ln P
+B2
+Market only
+Ridge on price,  
+crude, FX, FOB,  
+excise, VAT
+B3
+Demand index
+P(t) · [1 + βD · (D̂ − D)  
+/ D]
+B4
+Market +  
+demand
+B2 + out-of-fold  
+demand forecast
+Out-of-fold demand
+Stage 2 learns from demand forecasts  
+made at each past origin by the selected  
+Stage-1 model, never from fitted values.
+Shrinkage
+The ridge log change is scaled by γ in [0,  
+1], fitted on earlier out-of-fold errors, so  
+a model can fall back to no change.
+Price-change months
+Errors are also reported separately  
+for months in which the Delhi price  
+actually moved.
+15
+
+--- Page 16 ---
+Error metrics and significance tests
+The four required metrics, plus MASE, a skill score and Diebold–Mariano tests.
+Measure Definition How to read it
+MAE, MSE, RMSE mean |e|, mean e², √MSE Error in units; RMSE penalises big misses
+MAPE 100 · mean |e / y| Error in per cent
+MASE MAE / mean |y(t) − y(t−12)| in training Below 1 beats a same-month-last-year forecast
+R² 1 − Σe² / Σ(y − ȳ)² Variance explained; weak for step-like series
+Skill 1 − RMSE / RMSE of seasonal naïve Share of benchmark error removed
+Diebold–Mariano Loss difference, HAC variance, HLN correction p < 0.05: accuracy truly differs
+e = forecast − actual over the 24 test months. Residuals are checked with Ljung–Box, Jarque–Bera and ARCH-LM tests.
+16
+
+--- Page 17 ---
+Stage 1 results: demand on the test window
+MAPE (%) over the 24 test months; lower is better; same months for every model.
+BENCHMARKS AND TIME SERIES
+Model h = 1 h = 3 h = 6 h = 12
+Seasonal naïve 6.29 6.29 6.29 12.58
+Naïve 4.16 5.03 5.17 6.80
+SARIMA 3.18 3.63 4.09 5.60
+ETS 2.51 2.96 3.01 3.04
+Seasonal drift 1.56 1.54 1.48 1.88
+ARIMAX, forecast drivers 2.83 2.69 2.64 2.91
+ARIMAX, oracle drivers 2.98 3.13 3.46 3.47
+MACHINE LEARNING AND HYBRID
+Model h = 1 h = 3 h = 6 h = 12
+Ridge (MLR) 2.63 2.25 2.56 2.31
+Lasso 2.63 2.37 2.42 2.85
+Decision tree 2.72 2.90 2.74 3.46
+Random forest 2.03 2.40 1.53 2.33
+Gradient boosting 2.27 2.10 2.30 2.96
+XGBoost 1.49 2.50 2.74 2.59
+LSTM 2.56 2.80 2.14 3.24
+Hybrid, forecast fleet 2.33 2.41 2.49 3.14
+Hybrid, oracle fleet 2.21 2.46 2.76 4.00
+Lowest per horizon: XGBoost 1.49 (h = 1); seasonal drift 1.54, 1.48 and 1.88 (h = 3, 6, 12). Every model beats seasonal naïve.
+17
+
+--- Page 18 ---
+Demand models compared by horizon
+MASE on the test window: below the dashed line at 1, a model beats the same month last year.
+18
+
+--- Page 19 ---
+Actual versus predicted demand
+LSTM, ridge and hybrid on the test window; the band is the LSTM’s 80% interval from development errors.
+Seasonality is captured
+All three models follow the month-to-month pattern, including the February dips in  
+2025 and 2026.
+Trend held a year ahead
+12-month forecasts track the 2025–26 rise; the 80% band covers nearly all months.  
+One-off spikes are missed by every model.
+Hybrid runs slightly high
+At 6 and 12 months the fleet-based model over-predicts mid-2025, a sign the estimated  
+fleet grows a little too fast.
+19
+
+--- Page 20 ---
+Selected models: full test-window metrics
+Chosen on development-window MAE, then scored once on the 24 untouched test months.
+STAGE 1 · DEMAND (THOUSAND TONNES)
+h Model MAE MSE RMSE MAPE % MASE R² Skill
+1 LSTM 91.3 12,820 113.2 2.57 0.43 0.65 0.52
+3 Seasonal drift 55.2 4,424 66.5 1.54 0.26 0.88 0.72
+6 Seasonal drift 53.4 4,242 65.1 1.48 0.25 0.88 0.72
+12 LSTM 116.2 16,410 128.1 3.24 0.55 0.55 0.72
+STAGE 2 · DELHI PRICE (₹ PER LITRE)
+h Model MAE MSE RMSE MAPE % MASE R² Skill
+1 B0 no change 0.31 1.18 1.09 0.31 0.05 0.87 0.69
+3 B0 no change 0.92 5.68 2.38 0.91 0.16 0.36 0.32
+6 B0 no change 1.66 11.59 3.41 1.63 0.28 −0.31 0.03
+12 B0 no change 2.03 12.26 3.50 2.02 0.33 −0.38 0.00
+Every MASE is below 1. Negative price R² reflects a flat, step-like series with little variance, not large errors.
+20
+
+--- Page 21 ---
+Hypotheses: what the evidence says
+Test window, Diebold–Mariano tests with the small-sample correction.
+H1 · SUPPORTED AT ALL HORIZONS
+Drivers beat the  
+benchmarks
+The development-chosen driver model  
+(LSTM) has lower MAE than SARIMA at  
+every horizon: 91 vs 114, 100 vs 131, 76  
+vs 149, 116 vs 203.
+Beats seasonal naïve with p < 0.001;  
+beats SARIMA significantly at h = 6 (p =  
+0.014). Ridge beats SARIMA significantly  
+at all four (p ≤ 0.047).
+H2 · SUPPORTED AT 3 OF 4
+Hybrid matches direct ML
+Hybrid MAE 84, 85, 88, 111 against the  
+chosen direct model’s 91, 100, 76, 116.
+Within 10% at h = 1, 3 and 12, not at h =  
+6. No difference is significant (p = 0.17  
+to 0.93).
+H3 · REJECTED AT ALL HORIZONS
+Demand does not  
+improve price
+B4 vs B2 MAE (₹): 0.32 vs 0.43, 1.50 vs  
+1.11, 2.52 vs 2.18, 2.34 vs 3.08.
+Mixed direction and never significant (p  
+= 0.27 to 0.65). The administered price  
+does not respond to forecast demand.
+21
+
+--- Page 22 ---
+Stage 2 results: Delhi price on the test window
+MAE in ₹ per litre over 24 months. No change is selected at every horizon.
+Model h = 1 h = 3 h = 6 h = 12
+B0 no change 0.31 0.92 1.66 2.03
+B1 ARIMA 0.33 0.95 1.66 2.02
+B2 market only 0.43 1.11 2.18 3.17
+B3 demand index 0.43 1.08 1.80 see note
+B3 with βD = 1 1.97 5.06 4.29 6.98
+B4 market + demand 0.32 1.50 2.52 see note
+Seasonal naïve 2.03 2.03 2.03 2.03
+Note: at h = 12 the demand input exists for 17 of 24 months; on those months  
+B4 scores 2.34 and B2 3.08.
+₹0.00–0.03
+B0 error in the 13–22 test months with no  
+price change
+₹3.7–6.6
+B0 error in the 2–11 months when the price moved;  
+no model anticipates these jumps
+22
+
+--- Page 23 ---
+Actual versus predicted Delhi price
+Test window: a long freeze, then a policy-driven step that no model foresaw.
+18 flat months
+The price stayed at ₹94.77 from November 2024 to April 2026, so no change was exact  
+for most of the test window.
+One step, ₹94.77 to ₹102.12
+The rise in May–June 2026 was not anticipated by any model; at 1 month every forecast  
+catches up one month late.
+Market models drift the wrong way
+At 6 and 12 months B2 and B4 predicted falls just before the rise, adding error that no  
+change avoided.
+23
+
+--- Page 24 ---
+Residual diagnostics of the selected demand models
+Test-window forecast errors: no structure left at 1–6 months; overlap autocorrelation at 12.
+h Model Mean error (TMT) Ljung–Box p Jarque–Bera p ARCH-LM p
+1 LSTM +0.5 0.35 0.84 0.29
+3 Seasonal drift +7.5 0.69 0.72 0.86
+6 Seasonal drift +8.4 0.68 0.79 0.79
+12 LSTM −31.3 <0.001 0.46 0.68
+24
+
+--- Page 25 ---
+What drives the machine-learning forecasts
+Permutation importance of the random forest on held-out test origins, by horizon.
+Seasonal anchor first  at every horizon, then recent growth and calendar  terms; weather  adds a little, market prices  
+almost nothing.
+25
+
+--- Page 26 ---
+Sensitivity analysis
+Test-window MAPE (%) when one assumption changes at a time.
+SAMPLE, COVID-19 AND ESTIMATED DRIVERS
+Setting Ridge h1 Ridge  
+h12
+Hybrid  
+h1
+Hybrid  
+h12
+Baseline 2.63 2.31 2.33 3.14
+COVID months dropped 2.48 2.96 2.12 3.30
+Training from 2013 2.80 2.35 2.54 3.33
+No estimated drivers 2.72 3.00 2.33 3.14
+Fuel density 0.720, 0.745 or 0.775 kg/L gives identical hybrid forecasts.
+FLEET DEREGISTRATION (HYBRID)
+Rate per month h = 1 h = 12
+0.4% 2.51 2.17
+0.6% (baseline) 2.33 3.14
+0.8% 2.45 4.34
+DEMAND WEIGHT βD IN B3 (PRICE)
+βD h = 1 h = 12
+0 (no change) 0.31 2.02
+0.5 1.18 4.38
+1.0 2.06 7.33
+26
+
+--- Page 27 ---
+Forecasts from the selected models
+80% ranges from past forecast errors. Scenario results are conditional, not validated forecasts.
+Stage h Target Model Forecast 80% range
+Demand 1 Dec 2026 LSTM 3,841 TMT 3,661 – 4,107
+Demand 3 Feb 2027 Seasonal drift 3,604 TMT 3,418 – 3,785
+Demand 6 May 2027 Seasonal drift 4,145 TMT 3,935 – 4,359
+Demand 12 Nov 2027 LSTM 4,130 TMT 3,774 – 4,490
+Price 1 Nov 2026 B0 no change ₹102.12 ₹101.21 – 105.14
+Price 3 Jan 2027 B0 no change ₹102.12 ₹99.57 – 109.73
+Price 6 Apr 2027 B0 no change ₹102.12 ₹97.05 – 114.24
+Price 12 Oct 2027 B0 no change ₹102.12 ₹97.38 – 121.71
+Fleet scenario, h = 12
+Hybrid demand at fleet growth −2, 0, +2 points a year: 3,926 ·  
+4,006 · 4,087 TMT.
+Crude scenario, h = 12
+B2 price at crude −20%, 0, +20%: ₹101.0 · 98.7 · 96.9, the  
+wrong direction.
+27
+
+--- Page 28 ---
+Discussion and limitations
+What worked, what remains open, and what made it hard.
+WHAT WORKS
+Demand forecast to within 1.5–3.2%  
+up to a year ahead
+Every model beats seasonal naïve (p  
+< 0.001)
+Interpretable hybrid nearly as  
+accurate as direct ML
+Leakage-safe, reproducible pipeline  
+with 32 tests
+LIMITATIONS
+Fleet, GDP, tax history and EV share  
+are estimates
+No point-in-time data vintages:  
+backtest is retrospective
+Development window includes  
+COVID-19, so selection and  
+test disagree
+24 test months: many differences  
+are not significant
+CHALLENGES
+Administered price steps cannot be  
+learned from market data
+Price and income elasticities not  
+significant monthly
+RBI archive gap closed with  
+FRED data
+Deep-learning libraries blocked on  
+the lab PC: LSTM written in NumPy
+28
+
+--- Page 29 ---
+Conclusion and future work
+Demand is forecastable from its drivers; the administered retail price is not, and forecast demand does not  
+change that.
+COMPLETED
+187-month dataset with every source and  
+estimate documented
+16 demand and 7 price models in a leakage-safe backtest
+H1 supported, H2 supported at 3 of 4 horizons,  
+H3 rejected
+Forecasts with 80% ranges, scenarios and a local  
+forecast page
+NEXT STEPS
+Replace estimates with official Vahan fleet, MoSPI GDP  
+and IIP, and PPAC tax build-up
+Store source vintages and score a fresh prospective  
+period
+Model price-change events from tax and  
+policy announcements
+Combine seasonal drift with ML forecasts; add  
+probabilistic output
+Extend to diesel and a state-level panel
+29
+
+--- Page 30 ---
+References
+[1] P. Agrawal, “India’s petroleum demand: estimations and  
+projections,” Appl. Econ., vol. 47, no. 12, pp. 1199–1212, 2015.
+[2] K. Kanjilal and S. Ghosh, “Revisiting income and price elasticity of  
+gasoline demand in India,” Empirical Econ., vol. 55, no. 4, 2018, doi:  
+10.1007/s00181-017-1334-2.
+[3] PPAC, MoPNG, Govt. of India, “Consumption of petroleum products  
+(monthly, all-India),” ppac.gov.in.
+[4] PPAC, “RSP of petrol and diesel at Delhi up to 15.6.2017” and daily  
+metro RSP, ppac.gov.in.
+[5] L. Jovanovic et al., “Multi-step crude oil price prediction based on  
+LSTM approach tuned by salp swarm algorithm with disputation  
+operator,” Sustainability, vol. 14, no. 21, Art. 14616, 2022.
+[6] D. N. Shah and M. Thaker, “Forecasting Indian crude oil price using  
+hybrid ARIMA-GARCH model,” IJERT, vol. 12, no. 11, Nov. 2023.
+[7] A. M. Sharma, S. Baby and V. Raghu, “Forecasting high speed  
+diesel demand in India with econometric and machine learning  
+methods,” Int. J. Energy Econ. Policy, vol. 14, no. 1, pp. 496–506, 2024.
+[8] Z. Li, B. Zhou and D. A. Hensher, “Forecasting automobile gasoline  
+demand in Australia using machine learning-based regression,”  
+Energy, vol. 239, Art. 122312, 2022.
+[9] R. J. Hyndman and A. B. Koehler, “Another look at measures  
+of forecast accuracy,” Int. J. Forecasting, vol. 22, no. 4, pp. 679–
+688, 2006.
+[10] C. Bergmeir and J. M. Benítez, “On the use of cross-validation for  
+time series predictor evaluation,” Inf. Sci., vol. 191, pp. 192–213, 2012.
+[11] F. X. Diebold and R. S. Mariano, “Comparing predictive accuracy,”  
+J. Bus. Econ. Stat., vol. 13, no. 3, pp. 253–263, 1995.
+[12] N. Duan, “Smearing estimate: a nonparametric retransformation  
+method,” J. Amer. Statist. Assoc., vol. 78, no. 383, pp. 605–610, 1983.
+30
+
+--- Page 31 ---
+References (continued)
+[13] F. Pedregosa et al., “Scikit-learn: Machine learning in Python,” J.  
+Mach. Learn. Res., vol. 12, pp. 2825–2830, 2011.
+[14] D. Harvey, S. Leybourne and P. Newbold, “Testing the equality of  
+prediction mean squared errors,” Int. J. Forecasting, vol. 13, no. 2, pp.  
+281–291, 1997.
+[15] G. E. P. Box, G. M. Jenkins, G. C. Reinsel and G. M. Ljung, Time  
+Series Analysis: Forecasting and Control, 5th ed. Wiley, 2015.
+[16] L. Breiman, “Random forests,” Machine Learning, vol. 45, no. 1, pp.  
+5–32, 2001.
+[17] T. Chen and C. Guestrin, “XGBoost: A scalable tree boosting  
+system,” Proc. 22nd ACM SIGKDD, pp. 785–794, 2016.
+[18] S. Hochreiter and J. Schmidhuber, “Long short-term memory,”  
+Neural Computation, vol. 9, no. 8, pp. 1735–1780, 1997.
+[19] D. A. Dickey and W. A. Fuller, “Distribution of the estimators for  
+autoregressive time series with a unit root,” J. Amer. Statist. Assoc.,  
+vol. 74, no. 366, pp. 427–431, 1979.
+[20] D. Kwiatkowski, P. C. B. Phillips, P. Schmidt and Y. Shin, “Testing  
+the null hypothesis of stationarity against the alternative of a unit root,”  
+J. Econometrics, vol. 54, pp. 159–178, 1992.
+[21] G. M. Ljung and G. E. P. Box, “On a measure of lack of fit in time  
+series models,” Biometrika, vol. 65, no. 2, pp. 297–303, 1978.
+[22] Reserve Bank of India, reference rate archive; Federal Reserve  
+Bank of St. Louis, FRED series EXINUS.
+[23] OECD, Main Economic Indicators: India, production of total  
+industry (INDPRINTO01IXOBM), via FRED.
+[24] India Meteorological Department, all-India monthly rainfall.
+Thank you Omesh Mehta · Ankit Chatterjee Supervisor: Dr. Nitin Dutt Chaturvedi
+31

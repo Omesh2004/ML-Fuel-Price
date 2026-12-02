@@ -1,18 +1,25 @@
-column,unit,definition,model_role,uploaded_status,preprocessing_and_usage
-month,YYYY-MM-01,Calendar month start,Primary key,Required,"Unique, continuous monthly index; no duplicates or gaps."
-demand_tmt,thousand metric tonnes,PPAC all-India Motor Spirit consumption,Stage 1 target,Partial: 7/187 provisional PPAC patch values for 2026-04 to 2026-10; older months missing,"PPAC Y2 FY2026-27 report (published 2026-11-06); provisional values, unit thousand metric tonnes. Target is never imputed; use 1-month conservative target publication lag until row-level release dates are joined."
-retail_price_inr_litre,INR/litre,Monthly mean of daily Delhi Petrol RSP,Stage 2 target,Partial: 74/187 reconstructed monthly means for 2011-04 to 2017-05; later daily series located but not merged,Pre-2017 monthly averages reconstructed from official PPAC Delhi IOC dated RSP revisions (calendar-day weighted). June 2017 excluded as the page covers up to 15-Jun-2017. Post-2017 daily Delhi+Petrol series must be aggregated from the full daily file; 27-Nov-2026 quote is a separate snapshot.
-crude_usd_bbl,USD/barrel,Indian Basket crude price,Stage 2 market feature,Observed 187/187 through 2026-10; Nov-2026 MTD snapshot separate,Alias of indian_basket_crude_usd_bbl; PPAC workbook.
-usd_inr,INR per USD,Monthly RBI reference-rate average,Stage 2 market feature,Missing in uploaded master,Alias of usd_inr_monthly_avg; must be joined by month and vintage.
-crude_inr_bbl,INR/barrel,Indian Basket crude USD price multiplied by USD/INR,Derived market feature,Missing until FX populated,Only derived when both same-month source values exist.
-petrol_fob_usd_bbl,USD/barrel,International refined petrol FOB price,Stage 2 market feature,Missing locally; official PPAC series identified,Use refined Singapore 92 RON Petrol FOB product series; never substitute Indian Basket crude. Apply publication lag until row-level release timestamps are available.
-central_excise_inr_litre,INR/litre,Total central excise duty on petrol,Stage 2 tax feature,Missing in uploaded master,Alias of central_excise_total_petrol_inr_litre; map by historical effective date.
-delhi_vat_rate_pct,Percent,Delhi Petrol VAT rate,Stage 2 tax feature,Missing historical series,Alias of delhi_vat_rate_pct_historical; current snapshot is not backfilled.
-tax_inr_litre,INR/litre,Combined applicable tax amount,Optional Stage 2 feature,Missing,Do not derive from VAT percentage without a verified tax base and other levies.
-iip_index,"Index, 2011-12 base",Monthly Index of Industrial Production,Optional Stage 1 macro feature,Missing in uploaded master,Alias of iip_index_2011_12_base; do not splice new base series without a documented method.
-gdp_real,"As published, constant prices",Quarterly real GDP,Optional Stage 1 macro feature,Missing in uploaded master,Alias of real_gdp_constant_price; point-in-time release dates required.
-petrol_fleet_vehicles,Active petrol vehicles,Estimated fuel/class-specific active petrol fleet,Hybrid Stage 1 input,Missing in uploaded master,Alias of active_petrol_fleet_vehicles; registrations alone are not active stock.
-rainfall_mm,mm,Reviewed monthly rainfall feature,Optional Stage 1 weather feature,Not mapped from upload,The uploaded rainfall table has no sufficient source/geo metadata; excluded by default.
-rainfall_mm_user_supplied_unverified,Unknown until source confirmed,User-pasted monthly rainfall values,Audit-only,Unverified 177/187,Retained but excluded from model features.
-vehicle_count_user_supplied_unverified,"Vehicles, definition unknown",User-pasted monthly vehicle count,Audit-only,Unverified 187/187,Not petrol-only and not known active stock; never map to petrol_fleet_vehicles.
-vehicle_growth_pct_user_supplied_unverified,"Percent, definition unknown",User-pasted vehicle-count growth,Audit-only,Unverified 187/187,Retained for provenance only; excluded from model features.
+column,unit,definition,model_role,class,source_and_treatment
+month,YYYY-MM-01,Calendar month start,Primary key,Key,"Unique, continuous monthly index 2011-04 to 2026-10."
+demand_tmt,thousand metric tonnes,All-India Motor Spirit consumption,Stage 1 target (D),Observed,"PPAC historical workbook (2011-04 to 2026-03) and PPAC FY2026-27 Y2 report (2026-04 to 2026-10, provisional). Never imputed. Release lag 1 month."
+retail_price_inr_litre,INR/litre,Monthly mean of daily Delhi IOC petrol RSP,Stage 2 target (P),Observed / derived,"PPAC revision table expanded to days (to 2017-05), June-2017 bridge, PPAC daily RSP means (2017-06 onward). Never imputed."
+crude_usd_bbl,USD/barrel,Indian Basket crude price,Stage 2 market variable,Observed,PPAC crude workbooks. Release lag 1 month.
+usd_inr,INR per USD,Monthly mean exchange rate,Stage 2 market variable,Observed,"RBI reference-rate monthly means (143 months); FRED EXINUS monthly means fill the 44-month RBI archive gap 2018-08 to 2022-03 (mean difference vs RBI on overlap: -0.03 INR)."
+crude_inr_bbl,INR/barrel,Crude USD/bbl x USD/INR,Stage 1/2 market variable,Derived,Same-month product only.
+petrol_fob_usd_bbl,USD/barrel,Singapore 92 RON gasoline FOB,Stage 2 market variable,Observed + synthetic,"PPAC workbook 2018-04 to 2023-03 (60 months); other months SYNTHETIC from a log-log regression on Indian Basket crude fitted on the 60 observed months (in-sample MAPE ~3.5%)."
+central_excise_inr_litre,INR/litre,Total central excise duty on petrol,Stage 2 tax variable / Stage 1 driver,Synthetic,"SYNTHETIC approximate effective-date schedule reconstructed from public notifications, calendar-day weighted per month."
+delhi_vat_rate_pct,percent,Delhi VAT rate on petrol,Stage 2 tax variable / Stage 1 driver,Synthetic,"SYNTHETIC approximate effective-date schedule; end value 19.40% matches the PPAC 12.08.2026 snapshot."
+iip_index,"index, FY2011-12 = 100",Index of Industrial Production,Stage 1 activity driver (Y),Observed + synthetic,"OECD MEI India IIP via FRED (INDPRINTO01IXOBM) rebased to FY2011-12 = 100, observed to 2024-03; later months SYNTHETIC (same month last year x median YoY growth). Release lag 2 months."
+gdp_real,"INR crore, 2011-12 prices",Quarterly real GDP held constant within each quarter,Stage 1 income driver,Synthetic,"SYNTHETIC quarterly split of annual constant-price GDP aggregates with COVID quarter growth overrides; FY26-27 projected. Release lag 5 months (quarterly step, report 6.4)."
+petrol_fleet_vehicles,vehicles,Effective active petrol fleet N_p(t),Hybrid (Spec B) fleet,Synthetic,"SYNTHETIC perpetual inventory: N(t) = N(t-1)(1 - 0.6%) + new petrol 2W/PV registrations; start 92 million (2011-04). Deregistration rate tested in sensitivity analysis."
+vehicle_registrations,vehicles/month,New 2W + passenger-vehicle registrations,Stage 1 driver,Synthetic,"SYNTHETIC: fiscal-year domestic sales totals x monthly seasonal shape of the user-supplied Vahan series (2022-25; own shape in COVID years)."
+ev_share,percent,EV share of new registrations,Stage 1 driver (EV),Synthetic,SYNTHETIC: fiscal-year anchor values interpolated monthly.
+rainfall_mm,mm,All-India monthly rainfall,Stage 1 weather driver (W),Observed + synthetic,"User-supplied IMD all-India table (1901-2025; unverified provenance); 2026 months SYNTHETIC 1996-2025 climatology."
+temperature_c,deg C,All-India mean surface temperature,Stage 1 weather driver (W),Synthetic,SYNTHETIC monthly climatology plus 0.015 C/year trend.
+working_days,days,Weekdays minus gazetted holidays,Stage 1 calendar driver (C),Derived,Computed from the calendar; known in advance and used for the target month.
+weekend_days,days,Saturdays and Sundays,Stage 1 calendar driver (C),Derived,Computed from the calendar.
+holidays,days,"Gazetted holidays (26 Jan, Holi, 15 Aug, 2 Oct, Diwali, 25 Dec)",Stage 1 calendar driver (C),Derived,Computed from the calendar.
+diwali_month,0/1,Month containing Diwali,Stage 1 calendar driver (C),Derived,Festival dates listed in src/drivers.py.
+tax_change_month,0/1,Month with an excise or Delhi VAT change,Structural indicator,Derived,From the approximate tax schedules.
+<column>_source_status,text,Provenance label for each value,Audit,Metadata,"OBSERVED_* / DERIVED_* / USER_SUPPLIED_* or SYNTHETIC_*; synthetic values are estimates and must be disclosed."
+vehicle_count_user_supplied_unverified,vehicles,User-pasted Vahan all-vehicle registrations,Audit only,Unverified,Incomplete early Vahan coverage; used only for the seasonal shape of synthetic registrations; never a model feature.
+rainfall_mm_user_supplied_unverified,mm,User-pasted rainfall column in the raw upload,Audit only,Unverified,Superseded by rainfall_mm parsed from the IMD table.
